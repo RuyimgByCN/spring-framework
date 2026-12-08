@@ -252,7 +252,7 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 				builder.schemeSpecificPart(ssp);
 			}
 			else {
-				checkSchemeAndHost(uri, scheme, host);
+				checkSchemeAndHost(uri, scheme, host, path);
 				builder.userInfo(userInfo);
 				builder.host(host);
 				if (StringUtils.hasLength(port)) {
@@ -294,13 +294,14 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 			builder.scheme(scheme != null ? scheme.toLowerCase() : null);
 			builder.userInfo(matcher.group(4));
 			String host = matcher.group(5);
-			checkSchemeAndHost(httpUrl, scheme, host);
-			builder.host(host);
 			String port = matcher.group(7);
+			String path = matcher.group(8);
+			checkSchemeAndHost(httpUrl, scheme, host, path);
+			builder.host(host);
 			if (StringUtils.hasLength(port)) {
 				builder.port(port);
 			}
-			builder.path(matcher.group(8));
+			builder.path(path);
 			builder.query(matcher.group(10));
 			String fragment = matcher.group(12);
 			if (StringUtils.hasText(fragment)) {
@@ -313,12 +314,19 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 		}
 	}
 
-	private static void checkSchemeAndHost(String uri, @Nullable String scheme, @Nullable String host) {
+	private static void checkSchemeAndHost(
+			String uri, @Nullable String scheme, @Nullable String host, @Nullable String path) {
 		if (StringUtils.hasLength(scheme) && scheme.startsWith("http") && !StringUtils.hasLength(host)) {
 			throw new IllegalArgumentException("[" + uri + "] is not a valid HTTP URL");
 		}
-		if (StringUtils.hasLength(host) && host.startsWith("[") && !host.endsWith("]")) {
-			throw new IllegalArgumentException("Invalid IPV6 host in [" + uri + "]");
+		if (StringUtils.hasLength(host)) {
+			if (host.startsWith("[") && !host.endsWith("]")) {
+				throw new IllegalArgumentException("Invalid IPV6 host in [" + uri + "]");
+			}
+			if (StringUtils.hasLength(path) && !path.startsWith("/") &&
+					(host.endsWith("]") || !path.startsWith("{"))) {
+				throw new IllegalArgumentException("[" + uri + "] is not a valid URI");
+			}
 		}
 	}
 
@@ -407,7 +415,8 @@ public class UriComponentsBuilder implements UriBuilder, Cloneable {
 			if (StringUtils.hasLength(port)) {
 				builder.port(port);
 			}
-			checkSchemeAndHost(origin, scheme, host);
+			String path = matcher.group(9);
+			checkSchemeAndHost(origin, scheme, host, path);
 			return builder;
 		}
 		else {

@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.springframework.web.servlet.mvc.method.annotation.SseEmitter.event;
 
 
@@ -115,6 +116,39 @@ public class SseEmitterTests {
 		this.handler.assertObject(2, "\ndata:", TEXT_PLAIN_UTF8);
 		this.handler.assertObject(3, "bar");
 		this.handler.assertObject(4, "\nevent:test\nretry:5000\nid:1\n\n", TEXT_PLAIN_UTF8);
+	}
+
+	@Test
+	public void sendEventWithMultiline() throws Exception {
+		this.emitter.send(event().data("foo\rbar\r\nbaz"));
+		this.handler.assertSentObjectCount(3);
+		this.handler.assertObject(0, "data:", TEXT_PLAIN_UTF8);
+		this.handler.assertObject(1, "foo\ndata:bar\ndata:baz");
+		this.handler.assertObject(2, "\n\n", TEXT_PLAIN_UTF8);
+	}
+
+	@Test
+	public void sendEventWithMultilineWithMediaType() throws Exception {
+		this.emitter.send(event().data("foo\nbar\r\nbaz", MediaType.TEXT_PLAIN));
+		this.handler.assertSentObjectCount(3);
+		this.handler.assertObject(0, "data:", TEXT_PLAIN_UTF8);
+		this.handler.assertObject(1, "foo\ndata:bar\ndata:baz", MediaType.TEXT_PLAIN);
+		this.handler.assertObject(2, "\n\n", TEXT_PLAIN_UTF8);
+	}
+
+	@Test
+	public void supportMultiLineComments() throws Exception {
+		this.emitter.send(event().comment("foo\rbar\r\nbaz").data("payload"));
+		this.handler.assertSentObjectCount(3);
+		this.handler.assertObject(0, ":foo\n:bar\n:baz\ndata:", TEXT_PLAIN_UTF8);
+		this.handler.assertObject(1, "payload");
+		this.handler.assertObject(2, "\n\n", TEXT_PLAIN_UTF8);
+	}
+
+	@Test
+	public void rejectNewLineInIdAndName() {
+		assertThatIllegalArgumentException().isThrownBy(() -> event().id("1\n2"));
+		assertThatIllegalArgumentException().isThrownBy(() -> event().name("foo\rbar"));
 	}
 
 

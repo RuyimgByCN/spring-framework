@@ -19,6 +19,7 @@ package org.springframework.http.codec;
 import java.time.Duration;
 
 import org.springframework.lang.Nullable;
+import org.springframework.web.util.SseUtils;
 
 /**
  * Representation for a Server-Sent Event for use with Spring's reactive Web support.
@@ -208,12 +209,18 @@ public final class ServerSentEvent<T> {
 
 		@Override
 		public Builder<T> id(String id) {
+			if (id != null) {
+				SseUtils.assertNoLineSeparator(id);
+			}
 			this.id = id;
 			return this;
 		}
 
 		@Override
 		public Builder<T> event(String event) {
+			if (event != null) {
+				SseUtils.assertNoLineSeparator(event);
+			}
 			this.event = event;
 			return this;
 		}

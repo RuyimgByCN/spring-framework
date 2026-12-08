@@ -28,6 +28,7 @@ import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.lang.Nullable;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
+import org.springframework.web.util.SseUtils;
 
 /**
  * A specialization of {@link ResponseBodyEmitter} for sending
@@ -196,12 +197,14 @@ public class SseEmitter extends ResponseBodyEmitter {
 
 		@Override
 		public SseEventBuilder id(String id) {
+			SseUtils.assertNoLineSeparator(id);
 			append("id:").append(id).append('\n');
 			return this;
 		}
 
 		@Override
 		public SseEventBuilder name(String name) {
+			SseUtils.assertNoLineSeparator(name);
 			append("event:").append(name).append('\n');
 			return this;
 		}
@@ -214,7 +217,9 @@ public class SseEmitter extends ResponseBodyEmitter {
 
 		@Override
 		public SseEventBuilder comment(String comment) {
-			append(':').append(comment).append('\n');
+			append(':');
+			SseUtils.appendFieldValue("", comment, this.sb);
+			append('\n');
 			return this;
 		}
 
@@ -227,9 +232,27 @@ public class SseEmitter extends ResponseBodyEmitter {
 		public SseEventBuilder data(Object object, @Nullable MediaType mediaType) {
 			append("data:");
 			saveAppendedText();
-			this.dataToSend.add(new DataWithMediaType(object, mediaType));
+			if (object instanceof String) {
+				writeStringData((String) object, mediaType);
+			}
+			else {
+				this.dataToSend.add(new DataWithMediaType(object, mediaType));
+			}
 			append('\n');
 			return this;
+		}
+
+		private void writeStringData(String input, @Nullable MediaType mediaType) {
+			if (input.indexOf('\n') == -1 && input.indexOf('\r') == -1) {
+				this.dataToSend.add(new DataWithMediaType(input, mediaType));
+			}
+			else {
+				if (this.sb == null) {
+					this.sb = new StringBuilder();
+				}
+				SseUtils.appendFieldValue("data", input, this.sb);
+				saveAppendedText(mediaType);
+			}
 		}
 
 		SseEventBuilderImpl append(String text) {
@@ -259,8 +282,12 @@ public class SseEmitter extends ResponseBodyEmitter {
 		}
 
 		private void saveAppendedText() {
+			saveAppendedText(TEXT_PLAIN);
+		}
+
+		private void saveAppendedText(@Nullable MediaType mediaType) {
 			if (this.sb != null) {
-				this.dataToSend.add(new DataWithMediaType(this.sb.toString(), TEXT_PLAIN));
+				this.dataToSend.add(new DataWithMediaType(this.sb.toString(), mediaType));
 				this.sb = null;
 			}
 		}

@@ -110,12 +110,29 @@ class ServerSentEventHttpMessageWriterTests extends AbstractDataBufferAllocating
 		super.bufferFactory = bufferFactory;
 
 		MockServerHttpResponse outputMessage = new MockServerHttpResponse(super.bufferFactory);
-		Flux<String> source = Flux.just("foo\nbar", "foo\nbaz");
+		Flux<String> source = Flux.just("foo\nbar", "foo\rbar", "foo\r\nbaz");
 		testWrite(source, outputMessage, String.class);
 
 		StepVerifier.create(outputMessage.getBody())
 				.consumeNextWith(stringConsumer("data:foo\ndata:bar\n\n"))
+				.consumeNextWith(stringConsumer("data:foo\ndata:bar\n\n"))
 				.consumeNextWith(stringConsumer("data:foo\ndata:baz\n\n"))
+				.expectComplete()
+				.verify();
+	}
+
+	@ParameterizedDataBufferAllocatingTest
+	void writeServerSentEventWithCarriageReturnComment(DataBufferFactory bufferFactory) {
+		super.bufferFactory = bufferFactory;
+
+		ServerSentEvent<?> event = ServerSentEvent.builder().comment("line1\rline2\r\nline3").data("bar").build();
+
+		MockServerHttpResponse outputMessage = new MockServerHttpResponse(super.bufferFactory);
+		Mono<ServerSentEvent> source = Mono.just(event);
+		testWrite(source, outputMessage, ServerSentEvent.class);
+
+		StepVerifier.create(outputMessage.getBody())
+				.consumeNextWith(stringConsumer(":line1\n:line2\n:line3\ndata:bar\n\n"))
 				.expectComplete()
 				.verify();
 	}

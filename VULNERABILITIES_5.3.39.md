@@ -2,7 +2,7 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`22 / 48` 已修复
+- **当前修复进度**：`31 / 48` 已修复
 - **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
@@ -13,9 +13,9 @@
 | --- | ---: | ---: |
 | Critical（严重） | 2 | 2 |
 | High（高危） | 10 | 10 |
-| Medium（中危） | 31 | 8 |
-| Low（低危） | 5 | 2 |
-| **合计** | **48** | **22** |
+| Medium（中危） | 31 | 16 |
+| Low（低危） | 5 | 3 |
+| **合计** | **48** | **31** |
 
 ---
 
@@ -148,7 +148,7 @@
   - **修复要点**：核查 STOMP 消息头、保留头与安全校验边界，防止伪造内部或受限帧绕过拦截器。
   - **参考公告**：https://spring.io/security/cve-2025-41254
 
-- [ ] **CVE-2026-22737** — `ScriptTemplateView` 路径限制不当导致内容泄露
+- [x] **CVE-2026-22737** — `ScriptTemplateView` 路径限制不当导致内容泄露
   - **级别 / 商业修复版本**：Medium / 5.3.47
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`spring-webmvc/src/main/java/org/springframework/web/servlet/view/script/ScriptTemplateView.java`、`spring-webflux/src/main/java/org/springframework/web/reactive/result/view/script/ScriptTemplateView.java`）
   - **漏洞描述与触发条件**：使用 Java 脚本引擎模板视图（如 JRuby/Jython）且存在 `/**` 映射到未显式指定视图名的渲染路径时，攻击者可读取脚本模板目录之外的文件内容。
@@ -197,28 +197,28 @@
   - **修复要点**：在缓存键中隔离资源处理器/基准路径上下文，防止跨处理器共享同一缓存条目。
   - **参考公告**：https://spring.io/security/cve-2026-41841
 
-- [ ] **CVE-2026-41844** — `/**` 无显式视图名映射下 `redirect:` 开放重定向
+- [x] **CVE-2026-41844** — `/**` 无显式视图名映射下 `redirect:` 开放重定向
   - **级别 / 商业修复版本**：Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`RequestToViewNameTranslator` / `UrlBasedViewResolver` 相关链路）
   - **漏洞描述与触发条件**：当配置了 `/**` 通配路由且未显式指定视图名时，攻击者可构造包含 `redirect:` 前缀的请求路径，诱导视图解析器返回 302 跳转到外部恶意站点。
   - **修复要点**：禁止或转义由隐式请求路径推导出的视图名中的 `redirect:` / `forward:` 特殊前缀。
   - **参考公告**：https://spring.io/security/cve-2026-41844
 
-- [ ] **CVE-2026-41845** — `JavaScriptUtils.javaScriptEscape()` 转义缺陷导致 XSS
+- [x] **CVE-2026-41845** — `JavaScriptUtils.javaScriptEscape()` 转义缺陷导致 XSS
   - **级别 / 商业修复版本**：Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/web/util/JavaScriptUtils.java`）
   - **漏洞描述与触发条件**：`JavaScriptUtils.javaScriptEscape()` 对部分特殊字符序列或上下文转义不完整，导致前端注入 JavaScript 代码并触发 XSS。
   - **修复要点**：补齐 `JavaScriptUtils.javaScriptEscape()` 对危险字符及 Unicode 行分隔/闭合标签序列的转义规则。
   - **参考公告**：https://spring.io/security/cve-2026-41845
 
-- [ ] **CVE-2026-41846** — JSP `<form:*>` 标签 `cssClass`/`cssErrorClass`/`cssStyle` 属性 XSS
+- [x] **CVE-2026-41846** — JSP `<form:*>` 标签 `cssClass`/`cssErrorClass`/`cssStyle` 属性 XSS
   - **级别 / 商业修复版本**：Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-webmvc`（`spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/AbstractHtmlElementTag.java`）
   - **漏洞描述与触发条件**：将用户输入直接传入 JSP `<form:*>` 标签的 `cssClass`、`cssErrorClass` 或 `cssStyle` 属性时，未进行 HTML 属性转义，可引发反射型 XSS。
   - **修复要点**：在渲染这些 CSS/样式属性时执行标准 HTML 转义。
   - **参考公告**：https://spring.io/security/cve-2026-41846
 
-- [ ] **CVE-2026-41847** — WebFlux Kotlin Router DSL 丢弃过滤器对 `ServerRequest` 的包装
+- [x] **CVE-2026-41847** — WebFlux Kotlin Router DSL 丢弃过滤器对 `ServerRequest` 的包装
   - **级别 / 商业修复版本**：Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-webflux`（`spring-webflux/src/main/kotlin/org/springframework/web/reactive/function/server/RouterFunctionDsl.kt`、`spring-webflux/src/main/kotlin/org/springframework/web/reactive/function/server/CoRouterFunctionDsl.kt`）
   - **漏洞描述与触发条件**：在使用 WebFlux Kotlin Router DSL 并配合过滤器通过 `ServerRequestWrapper` 修改或增强请求时，DSL 内部可能错误地沿用原始请求而非过滤后传入的新 `ServerRequest`，使安全上下文增强被绕过。
@@ -239,7 +239,7 @@
   - **修复要点**：严格遵循 RFC 规范校验 Multipart `boundary` 与各分片头部格式，拒绝畸形多值或歧义分隔符。
   - **参考公告**：https://spring.io/security/cve-2026-41853
 
-- [ ] **CVE-2026-41854** — `UriComponentsBuilder` 主机名解析缺陷导致 SSRF
+- [x] **CVE-2026-41854** — `UriComponentsBuilder` 主机名解析缺陷导致 SSRF
   - **级别 / 商业修复版本**：Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/web/util/UriComponentsBuilder.java`）
   - **漏洞描述与触发条件**：应用使用 `UriComponentsBuilder` 解析并校验外部 URL 时，其对畸形主机名或 `@` / 反斜杠等特殊结构的解析结果与下游 HTTP 客户端不一致，导致主机白名单校验被绕过并引发 SSRF。
@@ -253,7 +253,7 @@
   - **修复要点**：在 `OperatorPower` 中对 `BigDecimal`/`BigInteger` 幂运算指数与结果位数设定安全上限。
   - **参考公告**：https://spring.io/security/cve-2026-47886
 
-- [ ] **CVE-2026-47887** — `UrlFilenameViewController` 开放重定向
+- [x] **CVE-2026-47887** — `UrlFilenameViewController` 开放重定向
   - **级别 / 商业修复版本**：Medium / 5.3.49+
   - **受影响模块与核心代码**：`spring-webmvc`（`spring-webmvc/src/main/java/org/springframework/web/servlet/mvc/UrlFilenameViewController.java`）
   - **漏洞描述与触发条件**：Spring MVC 中将 `UrlFilenameViewController` 映射到末端通配路径（如 `/**`）且未配置视图前缀（prefix）时，攻击者可通过构造 URL 路径诱导开放重定向。
@@ -274,7 +274,7 @@
   - **修复要点**：在 XML 事件/令牌切分流中严格累积原始字节或事件大小并强制执行 `maxInMemorySize`。
   - **参考公告**：https://spring.io/security/cve-2026-47891
 
-- [ ] **CVE-2026-59281** — `EscapedErrors` 无参 `getFieldError()` / `getFieldErrors()` 导致 XSS
+- [x] **CVE-2026-59281** — `EscapedErrors` 无参 `getFieldError()` / `getFieldErrors()` 导致 XSS
   - **级别 / 商业修复版本**：Medium / 5.3.50+
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/web/bind/EscapedErrors.java`）
   - **漏洞描述与触发条件**：使用启用了 HTML 转义的 `EscapedErrors` 时，无参方法 `getFieldError()` 和 `getFieldErrors()` 未对返回的 `FieldError` 执行 HTML 转义包装，导致页面渲染时发生 XSS。
@@ -355,7 +355,7 @@
   - **修复要点**：收紧 `ReflectivePropertyAccessor`（及其只读/受限配置）对非标准 getter 的方法解析，禁止意外触发非只读无参方法。
   - **参考公告**：https://spring.io/security/cve-2026-41852
 
-- [ ] **CVE-2026-59313** — Spring MVC 函数式端点 `ServerResponse.sse()` 纯文本 SSE 流破坏
+- [x] **CVE-2026-59313** — Spring MVC 函数式端点 `ServerResponse.sse()` 纯文本 SSE 流破坏
   - **级别 / 商业修复版本**：Low / 5.3.50
   - **受影响模块与核心代码**：`spring-webmvc`（`spring-webmvc/src/main/java/org/springframework/web/servlet/function/ServerResponse.java` 及对应 `SseBuilder` 实现）
   - **漏洞描述与触发条件**：Spring MVC 函数式端点使用 `ServerResponse.sse()` 向共享流发送纯文本 SSE 数据且部分内容可控时，未对换行符（CR/LF）做转义或拒绝，可能破坏 SSE 帧结构或注入伪造事件。

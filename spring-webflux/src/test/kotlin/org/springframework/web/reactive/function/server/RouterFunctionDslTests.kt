@@ -153,6 +153,39 @@ class RouterFunctionDslTests {
 		}
 	}
 
+	@Test
+	fun filterPropagatesWrappedRequest() {
+		val customRouter = router {
+			GET("/wrapped") { request ->
+				val header = request.headers().firstHeader("X-Custom") ?: "missing"
+				ok().bodyValue(header)
+			}
+			filter { request, next ->
+				val wrapped = ServerRequest.from(request).header("X-Custom", "injected").build()
+				next(wrapped)
+			}
+		}
+		val mockRequest = get("https://example.com/wrapped").build()
+		val request = DefaultServerRequest(MockServerWebExchange.from(mockRequest), emptyList())
+		StepVerifier.create(customRouter.route(request).flatMap { it.handle(request) })
+				.expectNextMatches { response ->
+					response.statusCode() == HttpStatus.OK
+				}
+				.verifyComplete()
+		val exchange = MockServerWebExchange.from(mockRequest)
+		val exchangeRequest = DefaultServerRequest(exchange, emptyList())
+		StepVerifier.create(customRouter.route(exchangeRequest)
+				.flatMap { it.handle(exchangeRequest) }
+				.flatMap { it.writeTo(exchange, HandlerStrategies.withDefaults().let { strategies ->
+					object : ServerResponse.Context {
+						override fun messageWriters() = strategies.messageWriters()
+						override fun viewResolvers() = strategies.viewResolvers()
+					}
+				}) })
+				.verifyComplete()
+		org.assertj.core.api.Assertions.assertThat(exchange.response.bodyAsString.block()).isEqualTo("injected")
+	}
+
 
 	private fun sampleRouter() = router {
 		(GET("/foo/") or GET("/foos/")) { req -> handle(req) }
@@ -175,7 +208,7 @@ class RouterFunctionDslTests {
 		}
 		headers({ it.header("bar").isNotEmpty() }, ::handle)
 		resources("/org/springframework/web/reactive/function/**",
-				ClassPathResource("/org/springframework/web/reactive/function/response.txt"))
+				ClassPathResource("/org/springframework/web/reactive/function/"))
 		resources {
 			if (it.path() == "/response.txt") {
 				Mono.just(ClassPathResource("/org/springframework/web/reactive/function/response.txt"))

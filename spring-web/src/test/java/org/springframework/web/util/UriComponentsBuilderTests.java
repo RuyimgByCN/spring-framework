@@ -250,6 +250,12 @@ class UriComponentsBuilderTests {
 	void fromUriStringInvalidIPv6Host() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				UriComponentsBuilder.fromUriString("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[1abc:2abc:3abc::5ABC:6abc]resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://[1abc:2abc:3abc::5ABC:6abc]evil.com/path"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://example.com\\evil.com"));
 	}
 
 	@Test  // SPR-11970
@@ -279,6 +285,12 @@ class UriComponentsBuilderTests {
 	void fromHttpUrlInvalidIPv6Host() {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				UriComponentsBuilder.fromHttpUrl("http://[1abc:2abc:3abc::5ABC:6abc:8080/resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("https://[1abc:2abc:3abc::5ABC:6abc]resource"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("https://[1abc:2abc:3abc::5ABC:6abc]evil.com/path"));
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				UriComponentsBuilder.fromHttpUrl("https://example.com\\evil.com"));
 	}
 
 	@Test
