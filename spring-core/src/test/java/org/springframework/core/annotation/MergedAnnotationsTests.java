@@ -846,6 +846,15 @@ class MergedAnnotationsTests {
 	}
 
 	@Test
+	void getFromMethodInParameterizedSupertypeWithUnboundedGenerics() throws Exception {
+		Method processOneAndTwo = UnboundedGenericInterfaceImpl.class.getMethod("processOneAndTwo", Long.class, Object.class);
+		assertThat(MergedAnnotations.from(processOneAndTwo, SearchStrategy.TYPE_HIERARCHY).isPresent(Order.class)).isTrue();
+
+		Method processTwo = UnboundedGenericInterfaceImpl.class.getMethod("processTwo", String.class);
+		assertThat(MergedAnnotations.from(processTwo, SearchStrategy.TYPE_HIERARCHY).isPresent(Order.class)).isTrue();
+	}
+
+	@Test
 	void getDirectFromClassFavorsMoreLocallyDeclaredComposedAnnotationsOverAnnotationsOnInterfaces() {
 		MergedAnnotation<?> annotation = MergedAnnotations.from(
 				ClassWithLocalMetaAnnotationAndMetaAnnotatedInterface.class,
@@ -3608,6 +3617,29 @@ class MergedAnnotationsTests {
 	@ValueAttributeMetaMeta
 	static class ValueAttributeMetaMetaClass {
 
+	}
+
+	interface UnboundedGenericInterface<A, B> {
+
+		@Order(1)
+		void processOneAndTwo(A value1, B value2);
+	}
+
+	abstract static class UnboundedGenericAbstractSuperclass<C> implements UnboundedGenericInterface<Long, C> {
+
+		@Override
+		public void processOneAndTwo(Long value1, C value2) {
+		}
+
+		@Order(2)
+		public abstract void processTwo(C value);
+	}
+
+	static class UnboundedGenericInterfaceImpl extends UnboundedGenericAbstractSuperclass<String> {
+
+		@Override
+		public void processTwo(String value) {
+		}
 	}
 	// @formatter:on
 

@@ -35,6 +35,7 @@ import org.dom4j.io.SAXReader;
 import org.junit.jupiter.api.Test;
 import org.xml.sax.SAXException;
 
+import org.springframework.context.ApplicationContextException;
 import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
@@ -44,6 +45,7 @@ import org.springframework.web.testfixture.servlet.MockHttpServletResponse;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonMap;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
@@ -153,6 +155,24 @@ public class XsltViewTests {
 		assertHtmlOutput(this.response.getContentAsString());
 		assertThat(this.response.getContentAsString().contains("Product List")).isTrue();
 
+	}
+
+	@Test
+	public void invalidStylesheetLocationsRejected() {
+		String[] invalidUrls = {
+				"../secret.xsl",
+				"http://example.com/evil.xsl",
+				"/WEB-INF/web.xml",
+				"file:/etc/passwd",
+				"%2e%2e/secret.xsl"
+		};
+		for (String invalidUrl : invalidUrls) {
+			XsltView view = new XsltView();
+			view.setUrl(invalidUrl);
+			assertThatExceptionOfType(ApplicationContextException.class)
+					.isThrownBy(() -> view.setApplicationContext(new StaticApplicationContext()))
+					.withMessageContaining("Invalid XSLT stylesheet location");
+		}
 	}
 
 	private org.w3c.dom.Document getDomDocument() throws ParserConfigurationException, SAXException, IOException {
