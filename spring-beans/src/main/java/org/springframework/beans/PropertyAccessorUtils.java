@@ -86,19 +86,22 @@ public abstract class PropertyAccessorUtils {
 	 * @return the index of the nested property separator, or -1 if none
 	 */
 	private static int getNestedPropertySeparatorIndex(String propertyPath, boolean last) {
-		boolean inKey = false;
+		int depth = 0;
 		int length = propertyPath.length();
 		int i = (last ? length - 1 : 0);
 		while (last ? i >= 0 : i < length) {
 			switch (propertyPath.charAt(i)) {
 				case PropertyAccessor.PROPERTY_KEY_PREFIX_CHAR:
+					depth += (last ? -1 : 1);
+					break;
 				case PropertyAccessor.PROPERTY_KEY_SUFFIX_CHAR:
-					inKey = !inKey;
+					depth += (last ? 1 : -1);
 					break;
 				case PropertyAccessor.NESTED_PROPERTY_SEPARATOR_CHAR:
-					if (!inKey) {
+					if (depth <= 0) {
 						return i;
 					}
+					break;
 			}
 			if (last) {
 				i--;
@@ -150,11 +153,11 @@ public abstract class PropertyAccessorUtils {
 			int keyStart = sb.indexOf(PropertyAccessor.PROPERTY_KEY_PREFIX, searchIndex);
 			searchIndex = -1;
 			if (keyStart != -1) {
-				int keyEnd = sb.indexOf(
-						PropertyAccessor.PROPERTY_KEY_SUFFIX, keyStart + PropertyAccessor.PROPERTY_KEY_PREFIX.length());
+				int keyEnd = getPropertyNameKeyEnd(sb, keyStart + PropertyAccessor.PROPERTY_KEY_PREFIX.length());
 				if (keyEnd != -1) {
 					String key = sb.substring(keyStart + PropertyAccessor.PROPERTY_KEY_PREFIX.length(), keyEnd);
-					if ((key.startsWith("'") && key.endsWith("'")) || (key.startsWith("\"") && key.endsWith("\""))) {
+					if (key.length() > 1 && ((key.startsWith("'") && key.endsWith("'")) ||
+							(key.startsWith("\"") && key.endsWith("\"")))) {
 						sb.delete(keyStart + 1, keyStart + 2);
 						sb.delete(keyEnd - 2, keyEnd - 1);
 						keyEnd = keyEnd - 2;
@@ -183,6 +186,62 @@ public abstract class PropertyAccessorUtils {
 			result[i] = canonicalPropertyName(propertyNames[i]);
 		}
 		return result;
+	}
+
+	/**
+	 * Determine the end of the {@code [key]} expression that starts at the
+	 * given {@code startIndex}, tracking bracket nesting depth so that any
+	 * {@code [} or {@code ]} characters contained within the key itself (for
+	 * example, in a quoted key such as {@code "['key[0]']"}) do not interfere
+	 * with the detection of the actual closing bracket.
+	 */
+	static int getPropertyNameKeyEnd(CharSequence propertyName, int startIndex) {
+		int unclosedPrefixes = 0;
+		int length = propertyName.length();
+		for (int i = startIndex; i < length; i++) {
+			switch (propertyName.charAt(i)) {
+				case PropertyAccessor.PROPERTY_KEY_PREFIX_CHAR:
+					// The property name contains opening prefix(es)...
+					unclosedPrefixes++;
+					break;
+				case PropertyAccessor.PROPERTY_KEY_SUFFIX_CHAR:
+					if (unclosedPrefixes == 0) {
+						// No unclosed prefix(es) in the property name (left) ->
+						// this is the suffix we are looking for.
+						return i;
+					}
+					else {
+						// This suffix does not close the initial prefix but rather
+						// just one that occurred within the property name.
+						unclosedPrefixes--;
+					}
+					break;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * Determine whether the given property path contains unbalanced
+	 * {@code [} or {@code ]} brackets.
+	 */
+	static boolean hasUnbalancedBrackets(String propertyPath) {
+		int depth = 0;
+		int length = propertyPath.length();
+		for (int i = 0; i < length; i++) {
+			switch (propertyPath.charAt(i)) {
+				case PropertyAccessor.PROPERTY_KEY_PREFIX_CHAR:
+					depth++;
+					break;
+				case PropertyAccessor.PROPERTY_KEY_SUFFIX_CHAR:
+					depth--;
+					if (depth < 0) {
+						return true;
+					}
+					break;
+			}
+		}
+		return (depth != 0);
 	}
 
 }

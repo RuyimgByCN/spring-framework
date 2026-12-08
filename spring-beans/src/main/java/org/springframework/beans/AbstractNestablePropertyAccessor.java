@@ -295,7 +295,7 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 			int arrayIndex = Integer.parseInt(lastKey);
 			Object oldValue = null;
 			try {
-				if (isExtractOldValueForEditor() && arrayIndex < Array.getLength(propValue)) {
+				if (isExtractOldValueForEditor() && arrayIndex >= 0 && arrayIndex < Array.getLength(propValue)) {
 					oldValue = Array.get(propValue, arrayIndex);
 				}
 				Object convertedValue = convertIfNecessary(tokens.canonicalName, oldValue, pv.getValue(),
@@ -323,7 +323,7 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 			List<Object> list = (List<Object>) propValue;
 			int index = Integer.parseInt(lastKey);
 			Object oldValue = null;
-			if (isExtractOldValueForEditor() && index < list.size()) {
+			if (isExtractOldValueForEditor() && index >= 0 && index < list.size()) {
 				oldValue = list.get(index);
 			}
 			Object convertedValue = convertIfNecessary(tokens.canonicalName, oldValue, pv.getValue(),
@@ -344,6 +344,14 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 				list.add(convertedValue);
 			}
 			else {
+				if (index < 0 || index >= size) {
+					throw new InvalidPropertyException(getRootClass(), this.nestedPath + tokens.canonicalName,
+							"Invalid list index in property path '" + tokens.canonicalName + "'",
+							new IndexOutOfBoundsException("Index " + index + " out of bounds for " +
+									(index >= this.autoGrowCollectionLimit ?
+											"auto-grow collection limit of " + this.autoGrowCollectionLimit :
+											"length " + size)));
+				}
 				try {
 					list.set(index, convertedValue);
 				}
@@ -657,6 +665,17 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 						int index = Integer.parseInt(key);
 						List<Object> list = (List<Object>) value;
 						growCollectionIfNecessary(list, index, indexedPropertyName.toString(), ph, i + 1);
+						// Reject an out-of-bounds index unless auto-growing is enabled and the index
+						// is within the limit, in which case the List may create the element on demand.
+						if (index < 0 || (index >= list.size() &&
+								(!isAutoGrowNestedPaths() || index >= this.autoGrowCollectionLimit))) {
+							throw new InvalidPropertyException(getRootClass(), this.nestedPath + propertyName,
+									"Invalid list index in property path '" + propertyName + "'",
+									new IndexOutOfBoundsException("Index " + index + " out of bounds for " +
+											(isAutoGrowNestedPaths() && index >= this.autoGrowCollectionLimit ?
+													"auto-grow collection limit of " + this.autoGrowCollectionLimit :
+													"length " + list.size())));
+						}
 						value = list.get(index);
 					}
 					else if (value instanceof Set) {
@@ -812,6 +831,10 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 	 * @return a property accessor for the target bean
 	 */
 	protected AbstractNestablePropertyAccessor getPropertyAccessorForPropertyPath(String propertyPath) {
+		if (PropertyAccessorUtils.hasUnbalancedBrackets(propertyPath)) {
+			throw new NotReadablePropertyException(getRootClass(), this.nestedPath + propertyPath,
+					"Property path '" + propertyPath + "' contains unbalanced brackets");
+		}
 		int pos = PropertyAccessorUtils.getFirstNestedPropertySeparatorIndex(propertyPath);
 		// Handle nested properties recursively.
 		if (pos > -1) {
@@ -933,24 +956,31 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 		String actualName = null;
 		List<String> keys = new ArrayList<>(2);
 		int searchIndex = 0;
+		int consumedIndex = 0;
 		while (searchIndex != -1) {
 			int keyStart = propertyName.indexOf(PROPERTY_KEY_PREFIX, searchIndex);
 			searchIndex = -1;
-			if (keyStart != -1) {
-				int keyEnd = getPropertyNameKeyEnd(propertyName, keyStart + PROPERTY_KEY_PREFIX.length());
+			if (keyStart != -1 && (actualName == null || keyStart == consumedIndex)) {
+				int keyEnd = PropertyAccessorUtils.getPropertyNameKeyEnd(
+						propertyName, keyStart + PROPERTY_KEY_PREFIX.length());
 				if (keyEnd != -1) {
 					if (actualName == null) {
 						actualName = propertyName.substring(0, keyStart);
 					}
 					String key = propertyName.substring(keyStart + PROPERTY_KEY_PREFIX.length(), keyEnd);
-					if (key.length() > 1 && (key.startsWith("'") && key.endsWith("'")) ||
-							(key.startsWith("\"") && key.endsWith("\""))) {
+					if (key.length() > 1 && ((key.startsWith("'") && key.endsWith("'")) ||
+							(key.startsWith("\"") && key.endsWith("\"")))) {
 						key = key.substring(1, key.length() - 1);
 					}
 					keys.add(key);
-					searchIndex = keyEnd + PROPERTY_KEY_SUFFIX.length();
+					consumedIndex = keyEnd + PROPERTY_KEY_SUFFIX.length();
+					searchIndex = consumedIndex;
 				}
 			}
+		}
+		if (actualName != null && consumedIndex != propertyName.length()) {
+			throw new InvalidPropertyException(getRootClass(), this.nestedPath + propertyName,
+					"Invalid property key in path '" + propertyName + "'");
 		}
 		PropertyTokenHolder tokens = new PropertyTokenHolder(actualName != null ? actualName : propertyName);
 		if (!keys.isEmpty()) {
@@ -960,32 +990,6 @@ public abstract class AbstractNestablePropertyAccessor extends AbstractPropertyA
 			tokens.keys = StringUtils.toStringArray(keys);
 		}
 		return tokens;
-	}
-
-	private int getPropertyNameKeyEnd(String propertyName, int startIndex) {
-		int unclosedPrefixes = 0;
-		int length = propertyName.length();
-		for (int i = startIndex; i < length; i++) {
-			switch (propertyName.charAt(i)) {
-				case PropertyAccessor.PROPERTY_KEY_PREFIX_CHAR:
-					// The property name contains opening prefix(es)...
-					unclosedPrefixes++;
-					break;
-				case PropertyAccessor.PROPERTY_KEY_SUFFIX_CHAR:
-					if (unclosedPrefixes == 0) {
-						// No unclosed prefix(es) in the property name (left) ->
-						// this is the suffix we are looking for.
-						return i;
-					}
-					else {
-						// This suffix does not close the initial prefix but rather
-						// just one that occurred within the property name.
-						unclosedPrefixes--;
-					}
-					break;
-			}
-		}
-		return -1;
 	}
 
 

@@ -16,11 +16,14 @@
 
 package org.springframework.beans;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.util.AutoPopulatingList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -156,6 +159,70 @@ public class BeanWrapperAutoGrowingTests {
 		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() ->
 				wrapper.getPropertyValue("list[4]"))
 			.withRootCauseInstanceOf(IndexOutOfBoundsException.class);
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingListWorksWithinLimit() {
+		bean.setList(new SelfPopulatingList());
+		assertThat(wrapper.getPropertyValue("list[2]")).isInstanceOf(Bean.class);
+		assertThat(bean.getList())
+				.hasSize(3)
+				.allSatisfy(entry -> assertThat(entry).isInstanceOf(Bean.class));
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingListFailsAgainstLimit() {
+		bean.setList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("list[4]"));
+	}
+
+	@Test
+	public void setPropertyValueSelfPopulatingListFailsAgainstLimitForNestedPath() {
+		bean.setList(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.setPropertyValue("list[4].prop", "test"));
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingRawListWorksWithinLimit() {
+		bean.setListNotParameterized(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(3);
+		assertThat(wrapper.getPropertyValue("listNotParameterized[2]")).isInstanceOf(Bean.class);
+		List<?> list = bean.getListNotParameterized();
+		assertThat(list).hasSize(3).allSatisfy(entry -> assertThat(entry).isInstanceOf(Bean.class));
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingRawListFailsWithoutAutoGrow() {
+		bean.setListNotParameterized(new SelfPopulatingList());
+		wrapper.setAutoGrowNestedPaths(false);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("listNotParameterized[2]"))
+				.withMessageContaining("Invalid list index in property path 'listNotParameterized[2]'");
+		assertThat(bean.getListNotParameterized()).isEmpty();
+	}
+
+	@Test
+	public void getPropertyValueSelfPopulatingRawListFailsAgainstLimit() {
+		bean.setListNotParameterized(new SelfPopulatingList());
+		wrapper.setAutoGrowCollectionLimit(2);
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> wrapper.getPropertyValue("listNotParameterized[4]"))
+				.withMessageContaining("Invalid list index in property path 'listNotParameterized[4]'")
+				.withRootCauseInstanceOf(IndexOutOfBoundsException.class);
+		assertThat(bean.getListNotParameterized()).isEmpty();
+	}
+
+	@Test
+	public void setPropertyValueAutoPopulatingRawListForNestedPath() {
+		bean.setListNotParameterized(new AutoPopulatingList<>(Bean.class));
+		wrapper.setPropertyValue("listNotParameterized[1].prop", "test");
+		List<?> list = bean.getListNotParameterized();
+		assertThat(list).hasSize(2).element(1)
+				.isInstanceOfSatisfying(Bean.class, element -> assertThat(element.getProp()).isEqualTo("test"));
 	}
 
 	@Test
@@ -297,6 +364,18 @@ public class BeanWrapperAutoGrowingTests {
 	public static class NestedNoDefaultConstructor {
 
 		private NestedNoDefaultConstructor() {
+		}
+	}
+
+	@SuppressWarnings("serial")
+	private static class SelfPopulatingList extends ArrayList<Bean> {
+
+		@Override
+		public Bean get(int index) {
+			while (size() <= index) {
+				add(new Bean());
+			}
+			return super.get(index);
 		}
 	}
 

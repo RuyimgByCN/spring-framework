@@ -37,6 +37,8 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.InvalidPropertyException;
@@ -64,6 +66,7 @@ import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.format.support.FormattingConversionService;
 import org.springframework.lang.Nullable;
 import org.springframework.tests.sample.beans.BeanWithObjectProperty;
+import org.springframework.util.AutoPopulatingList;
 import org.springframework.util.StringUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -1924,6 +1927,90 @@ class DataBinderTests {
 				.isInstanceOf(IndexOutOfBoundsException.class);
 	}
 
+	@ParameterizedTest(name = "directFieldAccess = {0}")
+	@ValueSource(booleans = {false, true})
+	void autoGrowSelfPopulatingRawListWithinDefaultLimit(boolean directFieldAccess) {
+		RawListForm form = new RawListForm();
+		DataBinder binder = new DataBinder(form, "form");
+		if (directFieldAccess) {
+			binder.initDirectFieldAccess();
+		}
+		MutablePropertyValues mpvs = new MutablePropertyValues();
+		mpvs.add("items[255].name", "test");
+		binder.bind(mpvs);
+
+		List<?> items = form.getItems();
+		assertThat(items).hasSize(256).element(255)
+				.isInstanceOfSatisfying(TestBean.class, bean -> assertThat(bean.getName()).isEqualTo("test"));
+	}
+
+	@ParameterizedTest(name = "directFieldAccess = {0}")
+	@ValueSource(booleans = {false, true})
+	void autoGrowSelfPopulatingRawListBeyondDefaultLimit(boolean directFieldAccess) {
+		RawListForm form = new RawListForm();
+		DataBinder binder = new DataBinder(form, "form");
+		if (directFieldAccess) {
+			binder.initDirectFieldAccess();
+		}
+		MutablePropertyValues mpvs = new MutablePropertyValues();
+		mpvs.add("items[256].name", "test");
+
+		assertThatExceptionOfType(InvalidPropertyException.class)
+				.isThrownBy(() -> binder.bind(mpvs))
+				.withMessageContaining("Invalid list index in property path 'items[256]'")
+				.havingRootCause()
+				.isInstanceOf(IndexOutOfBoundsException.class);
+		assertThat(form.getItems()).isEmpty();
+	}
+
+	@Test
+	void disallowedFieldsCaseInsensitiveRegardlessOfLocale() {
+		Locale original = Locale.getDefault();
+		try {
+			Locale.setDefault(new Locale("tr", "TR"));
+			TestBean target = new TestBean();
+			DataBinder binder = new DataBinder(target);
+			binder.setDisallowedFields("name", "spouse.*");
+			MutablePropertyValues mpvs = new MutablePropertyValues();
+			mpvs.add("NAME", "hacked");
+			mpvs.add("SPOUSE.name", "hackedSpouse");
+			mpvs.add("country", "US");
+			binder.bind(mpvs);
+
+			assertThat(target.getName()).isNull();
+			assertThat(target.getSpouse()).isNull();
+			assertThat(target.getCountry()).isEqualTo("US");
+		}
+		finally {
+			Locale.setDefault(original);
+		}
+	}
+
+	@Test
+	void disallowedIndexedAndNestedBracketKeysCannotBeBypassed() {
+		IndexedTestBean target = new IndexedTestBean();
+		DataBinder binder = new DataBinder(target);
+		binder.setDisallowedFields("array[0].name", "map['key5[foo]'].name");
+
+		MutablePropertyValues mpvs = new MutablePropertyValues();
+		mpvs.add("array[0].name", "blocked");
+		mpvs.add("map[key5[foo]].name", "blockedBracket");
+		mpvs.add("map[key1].name", "allowed");
+		binder.bind(mpvs);
+
+		MutablePropertyValues arrayJunk = new MutablePropertyValues();
+		arrayJunk.add("array[0]junk.name", "blockedJunk");
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() -> binder.bind(arrayJunk));
+
+		MutablePropertyValues mapJunk = new MutablePropertyValues();
+		mapJunk.add("map[key5[foo]]junk.name", "blockedBracketJunk");
+		assertThatExceptionOfType(InvalidPropertyException.class).isThrownBy(() -> binder.bind(mapJunk));
+
+		assertThat(target.getArray()[0].getName()).isEqualTo("name0");
+		assertThat(((TestBean) target.getMap().get("key5[foo]")).getName()).isEqualTo("name8");
+		assertThat(((TestBean) target.getMap().get("key1")).getName()).isEqualTo("allowed");
+	}
+
 	@Test
 	void nestedGrowingList() {
 		Form form = new Form();
@@ -2293,6 +2380,20 @@ class DataBinderTests {
 
 		public Map<String, Object> getF() {
 			return f;
+		}
+	}
+
+	@SuppressWarnings("rawtypes")
+	private static class RawListForm {
+
+		private List items = new AutoPopulatingList<>(TestBean.class);
+
+		public List getItems() {
+			return this.items;
+		}
+
+		public void setItems(List items) {
+			this.items = items;
 		}
 	}
 

@@ -24,12 +24,15 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.PropertyValue;
 import org.springframework.beans.PropertyValues;
 import org.springframework.beans.testfixture.beans.ITestBean;
 import org.springframework.beans.testfixture.beans.TestBean;
 import org.springframework.web.bind.ServletRequestParameterPropertyValues;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.multipart.support.StringMultipartFileEditor;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
@@ -361,6 +364,90 @@ public class WebRequestDataBinderTests {
 		assertThat(condition).as("Found array value").isTrue();
 		String[] values = (String[]) pvs.getPropertyValue("forname").getValue();
 		assertThat(Arrays.asList(original)).as("Correct values").isEqualTo(Arrays.asList(values));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { WebDataBinder.DEFAULT_FIELD_DEFAULT_PREFIX, WebDataBinder.DEFAULT_FIELD_MARKER_PREFIX })
+	public void shouldNotTriggerBindingWhenFieldIsNotAllowed(String prefix) {
+		TestBean tb = new TestBean();
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(tb, "person");
+		binder.setAllowedFields("name");
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter("name", "spring");
+		request.addParameter(prefix + "country", "test");
+		binder.bind(new ServletWebRequest(request));
+
+		assertThat(tb.getName()).isEqualTo("spring");
+		assertThat(tb.getCountry()).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { WebDataBinder.DEFAULT_FIELD_DEFAULT_PREFIX, WebDataBinder.DEFAULT_FIELD_MARKER_PREFIX })
+	public void shouldNotTriggerBindingWhenFieldIsDisallowed(String prefix) {
+		TestBean tb = new TestBean();
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(tb, "person");
+		binder.setDisallowedFields("country");
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter("name", "spring");
+		request.addParameter(prefix + "country", "test");
+		binder.bind(new ServletWebRequest(request));
+
+		assertThat(tb.getName()).isEqualTo("spring");
+		assertThat(tb.getCountry()).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { WebDataBinder.DEFAULT_FIELD_DEFAULT_PREFIX, WebDataBinder.DEFAULT_FIELD_MARKER_PREFIX })
+	public void shouldNotTriggerAutoGrowWhenFieldIsNotAllowed(String prefix) {
+		TestBean tb = new TestBean();
+		tb.setSomeMap(null);
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(tb, "person");
+		binder.setAllowedFields("name");
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter("name", "spring");
+		request.addParameter(prefix + "someMap[key1]", "test");
+		binder.bind(new ServletWebRequest(request));
+
+		assertThat(tb.getName()).isEqualTo("spring");
+		assertThat(tb.getSomeMap()).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { WebDataBinder.DEFAULT_FIELD_DEFAULT_PREFIX, WebDataBinder.DEFAULT_FIELD_MARKER_PREFIX })
+	public void shouldNotTriggerAutoGrowWhenFieldIsDisallowed(String prefix) {
+		TestBean tb = new TestBean();
+		tb.setSomeMap(null);
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(tb, "person");
+		binder.setDisallowedFields("someMap[key1]");
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter("name", "spring");
+		request.addParameter(prefix + "someMap[key1]", "test");
+		binder.bind(new ServletWebRequest(request));
+
+		assertThat(tb.getName()).isEqualTo("spring");
+		assertThat(tb.getSomeMap()).isNull();
+	}
+
+	@Test
+	public void shouldNotAdaptEmptyArrayIndicesWhenFieldIsDisallowed() {
+		TestBean tb = new TestBean();
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(tb, "person");
+		binder.setDisallowedFields("stringArray");
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter("stringArray[]", "ONE");
+		binder.bind(new ServletWebRequest(request));
+
+		assertThat(tb.getStringArray()).isNull();
 	}
 
 

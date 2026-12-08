@@ -2,7 +2,7 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`12 / 48` 已修复
+- **当前修复进度**：`16 / 48` 已修复
 - **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
@@ -12,10 +12,10 @@
 | 严重级别 | 数量 | 已修复 |
 | --- | ---: | ---: |
 | Critical（严重） | 2 | 2 |
-| High（高危） | 10 | 7 |
-| Medium（中危） | 31 | 2 |
+| High（高危） | 10 | 8 |
+| Medium（中危） | 31 | 5 |
 | Low（低危） | 5 | 1 |
-| **合计** | **48** | **12** |
+| **合计** | **48** | **16** |
 
 ---
 
@@ -102,7 +102,7 @@
   - **修复要点**：为 JMS 消息头类型映射引入安全默认校验或可信类解析限制，防止从不可信消息反序列化任意类。
   - **参考公告**：https://spring.io/security/cve-2026-41855
 
-- [ ] **CVE-2026-59374** — `DataBinder` 索引/嵌套数据类型绕过 `allowedFields` / `disallowedFields`
+- [x] **CVE-2026-59374** — `DataBinder` 索引/嵌套数据类型绕过 `allowedFields` / `disallowedFields`
   - **级别 / 商业修复版本**：High / 5.3.50+
   - **受影响模块与核心代码**：`spring-context`、`spring-beans`（`spring-context/src/main/java/org/springframework/validation/DataBinder.java`、`spring-beans/src/main/java/org/springframework/beans/PropertyAccessorUtils.java`）
   - **漏洞描述与触发条件**：使用 `DataBinder` 的 `allowedFields` / `disallowedFields` 限制参数绑定时，攻击者可利用索引（数组/List）或嵌套 Map 语法构造属性路径绕过字段过滤规则，篡改被禁止绑定的属性。
@@ -113,7 +113,7 @@
 
 ## 三、Medium（中危，31 项）
 
-- [ ] **CVE-2024-38820** — `DataBinder` `disallowedFields` 大小写/区域敏感匹配绕过
+- [x] **CVE-2024-38820** — `DataBinder` `disallowedFields` 大小写/区域敏感匹配绕过
   - **级别 / 商业修复版本**：Medium / 5.3.41（5.3.43 补充）
   - **受影响模块与核心代码**：`spring-context`（`spring-context/src/main/java/org/springframework/validation/DataBinder.java`）
   - **漏洞描述与触发条件**：`DataBinder` 对 `disallowedFields` 做大小写转换匹配时受默认 `Locale`（如土耳其语 `i`/`İ`）影响，可能导致特定字符组合绕过字段黑名单。
@@ -127,7 +127,7 @@
   - **修复要点**：为 `ByteArrayHttpMessageConverter` 的读取缓冲与最大字节数增加限制支持与防溢出保护。
   - **参考公告**：https://spring.io/security/cve-2024-38828
 
-- [ ] **CVE-2025-22233** — `DataBinder` `disallowedFields` 大小写匹配二次绕过
+- [x] **CVE-2025-22233** — `DataBinder` `disallowedFields` 大小写匹配二次绕过
   - **级别 / 商业修复版本**：Medium / 5.3.43
   - **受影响模块与核心代码**：`spring-context`（`spring-context/src/main/java/org/springframework/validation/DataBinder.java`）
   - **漏洞描述与触发条件**：在 `CVE-2024-38820` 修复之后，部分请求参数名称大小写及模式匹配边界情况仍可绕过 `disallowedFields` 检查。
@@ -281,7 +281,7 @@
   - **修复要点**：补全无参 `getFieldError()` 和 `getFieldErrors()` 的转义包装逻辑。
   - **参考公告**：https://spring.io/security/cve-2026-59281
 
-- [ ] **CVE-2026-59282** — `DataBinder` 自增长集合无界索引分配 DoS
+- [x] **CVE-2026-59282** — `DataBinder` 自增长集合无界索引分配 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.50
   - **受影响模块与核心代码**：`spring-context`、`spring-beans`（`spring-context/src/main/java/org/springframework/validation/DataBinder.java`）
   - **漏洞描述与触发条件**：通过数据绑定向可自动增长的集合/列表绑定嵌套属性路径时，攻击者传入超大集合下标可触发无界内存分配与 DoS（绕过或补充既有限制）。

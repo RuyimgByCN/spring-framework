@@ -16,6 +16,8 @@
 
 package org.springframework.util;
 
+import java.util.Locale;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,6 +99,26 @@ class PatternMatchUtilsTests {
 		doTest("**a", "aa", true);
 		doTest("**a", "ba", true);
 		doTest("**a", "ab", false);
+	}
+
+	@Test
+	void simpleMatchIgnoreCase() {
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase("abC", "Abc")).isTrue();
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase("geT*", "GetMe")).isTrue();
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase("*TeSt", "getMeTesT")).isTrue();
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase("*stuff*", "getStuffTest")).isTrue();
+		assertThat(PatternMatchUtils.simpleMatchIgnoreCase("on*Event", "OnMyEvenT")).isTrue();
+
+		Locale original = Locale.getDefault();
+		try {
+			Locale.setDefault(new Locale("tr", "TR"));
+			assertThat(PatternMatchUtils.simpleMatchIgnoreCase("id", "ID")).isTrue();
+			assertThat(PatternMatchUtils.simpleMatchIgnoreCase("*id*", "userId")).isTrue();
+			assertThat(PatternMatchUtils.simpleMatchIgnoreCase(new String[] {"isAdmin"}, "ISADMIN")).isTrue();
+		}
+		finally {
+			Locale.setDefault(original);
+		}
 	}
 
 	private void doTest(String pattern, String str, boolean shouldMatch) {
