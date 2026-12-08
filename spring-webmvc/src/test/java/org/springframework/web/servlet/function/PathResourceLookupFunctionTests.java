@@ -17,17 +17,23 @@
 package org.springframework.web.servlet.function;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.web.servlet.handler.PathPatternsTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
  * @author Arjen Poutsma
@@ -94,6 +100,31 @@ class PathResourceLookupFunctionTests {
 		assertThat(result.isPresent()).isTrue();
 
 		assertThat(result.get().getFile()).isEqualTo(defaultResource.getFile());
+	}
+
+	@Test
+	void invalidResourceLocationWithoutTrailingSlash(@TempDir Path tempDir) {
+		assertThatIllegalArgumentException().isThrownBy(() ->
+				new PathResourceLookupFunction("/resources/**", new FileSystemResource(tempDir.toFile())));
+	}
+
+	@Test
+	void rejectPathTraversalAndDisallowedPaths(@TempDir Path tempDir) throws Exception {
+		Path publicDir = Files.createDirectory(tempDir.resolve("public"));
+		Files.write(tempDir.resolve("secret.txt"), "secret".getBytes());
+		FileSystemResource location = new FileSystemResource(publicDir.toString() + File.separator);
+		PathResourceLookupFunction function = new PathResourceLookupFunction("/resources/**", location);
+
+		for (String path : Arrays.asList(
+				"/resources/../secret.txt",
+				"/resources/%2e%2e/secret.txt",
+				"/resources/%252e%252e/secret.txt",
+				"/resources/..\\secret.txt",
+				"/resources/WEB-INF/web.xml",
+				"/resources/web-inf/web.xml")) {
+			ServerRequest request = initRequest("GET", path);
+			assertThat(function.apply(request)).as("Path should be rejected: %s", path).isEmpty();
+		}
 	}
 
 	private ServerRequest initRequest(String httpMethod, String requestUri) {

@@ -70,9 +70,10 @@ public abstract class ResourceHandlerUtils {
 			}
 			else if (location instanceof ClassPathResource) {
 				path = ((ClassPathResource) location).getPath();
-				Assert.isTrue(!path.isEmpty() && !"/".equals(path),
-						() -> "Resource location '" + location + "' is considered unsafe " +
-								"and cannot be used as it provides access to the entire classpath.");
+				if (path.isEmpty() || "/".equals(path)) {
+					logger.warn("Resource location '" + location + "' is considered unsafe " +
+							"and should not be used as it provides access to the entire classpath.");
+				}
 			}
 			else if (location instanceof ContextResource) {
 				path = ((ContextResource) location).getPathWithinContext();
@@ -242,6 +243,17 @@ public abstract class ResourceHandlerUtils {
 		}
 	}
 
+
+	/**
+	 * Create a resource relative to the given {@link Resource}, also decoding
+	 * the resource path for a {@link UrlResource}.
+	 */
+	public static Resource createRelativeResource(Resource location, String resourcePath) throws IOException {
+		if (!(location instanceof UrlResource)) {
+			resourcePath = UriUtils.decode(resourcePath, StandardCharsets.UTF_8);
+		}
+		return location.createRelative(resourcePath);
+	}
 
 	/**
 	 * Check whether the resource is under the given location.

@@ -192,5 +192,20 @@ public class VersionResourceResolverTests {
 		assertThat(resolved).isEqualTo("/foo.css");
 	}
 
+	@Test
+	public void resolveResourceRejectsInvalidSimplePathAfterVersionRemoved() {
+		String versionFile = "../secret-version.txt";
+		String version = "version";
+		String simplePath = "../secret.txt";
+		given(this.chain.resolveResource(null, versionFile, this.locations)).willReturn(null);
+		given(this.versionStrategy.extractVersion(versionFile)).willReturn(version);
+		given(this.versionStrategy.removeVersion(versionFile, version)).willReturn(simplePath);
+
+		this.resolver.setStrategyMap(Collections.singletonMap("/**", this.versionStrategy));
+		Resource actual = this.resolver.resolveResourceInternal(null, versionFile, this.locations, this.chain);
+		assertThat((Object) actual).isNull();
+		verify(this.chain, never()).resolveResource(null, simplePath, this.locations);
+	}
+
 
 }

@@ -2,7 +2,7 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`4 / 48` 已修复
+- **当前修复进度**：`12 / 48` 已修复
 - **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
@@ -12,10 +12,10 @@
 | 严重级别 | 数量 | 已修复 |
 | --- | ---: | ---: |
 | Critical（严重） | 2 | 2 |
-| High（高危） | 10 | 2 |
-| Medium（中危） | 31 | 0 |
-| Low（低危） | 5 | 0 |
-| **合计** | **48** | **4** |
+| High（高危） | 10 | 7 |
+| Medium（中危） | 31 | 2 |
+| Low（低危） | 5 | 1 |
+| **合计** | **48** | **12** |
 
 ---
 
@@ -39,21 +39,21 @@
 
 ## 二、High（高危，10 项）
 
-- [ ] **CVE-2024-38816** — `WebMvc.fn` / `WebFlux.fn` 静态资源路径穿越
+- [x] **CVE-2024-38816** — `WebMvc.fn` / `WebFlux.fn` 静态资源路径穿越
   - **级别 / 商业修复版本**：High / 5.3.40
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`spring-webmvc/src/main/java/org/springframework/web/servlet/function/RouterFunctions.java`、`spring-webflux/src/main/java/org/springframework/web/reactive/function/server/RouterFunctions.java`）
   - **漏洞描述与触发条件**：使用 `RouterFunctions.resources(...)` 配合 `FileSystemResource` 提供静态资源时，恶意 URL 路径可绕过校验读取静态资源根目录之外的任意文件。
   - **修复要点**：在函数式静态资源路由处理中加强路径规范化、解码后校验与非法字符/穿越序列拦截。
   - **参考公告**：https://spring.io/security/cve-2024-38816
 
-- [ ] **CVE-2024-38819** — `WebMvc.fn` / `WebFlux.fn` 静态资源路径穿越（二次绕过）
+- [x] **CVE-2024-38819** — `WebMvc.fn` / `WebFlux.fn` 静态资源路径穿越（二次绕过）
   - **级别 / 商业修复版本**：High / 5.3.41
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`RouterFunctions.java`、`spring-webmvc/src/main/java/org/springframework/web/servlet/resource/PathResourceResolver.java`、`spring-webflux/src/main/java/org/springframework/web/reactive/resource/PathResourceResolver.java`）
   - **漏洞描述与触发条件**：针对 `CVE-2024-38816` 的补充绕过，当应用通过函数式 Web 框架配合 `FileSystemResource` 暴露静态文件时，特定 URL 编码或路径构造仍可突破资源目录边界。
   - **修复要点**：统一收敛并校验解析后的真实相对路径，确保 `Resource.createRelative` 结果严格位于基准位置之内。
   - **参考公告**：https://spring.io/security/cve-2024-38819
 
-- [ ] **CVE-2025-41242** — 非标准 Servlet 容器下 Spring MVC 静态资源路径穿越
+- [x] **CVE-2025-41242** — 非标准 Servlet 容器下 Spring MVC 静态资源路径穿越
   - **级别 / 商业修复版本**：High / 5.3.44
   - **受影响模块与核心代码**：`spring-webmvc`（`spring-webmvc/src/main/java/org/springframework/web/servlet/resource/ResourceHttpRequestHandler.java`、`spring-webmvc/src/main/java/org/springframework/web/servlet/resource/PathResourceResolver.java`）
   - **漏洞描述与触发条件**：在未严格遵守 Servlet 规范处理路径的容器中部署 Spring MVC 静态资源服务时，攻击者可通过特制路径绕过检查并产生路径穿越。
@@ -67,14 +67,14 @@
   - **修复要点**：修复 `spring-core` 注解扫描与桥接方法/泛型层级解析逻辑，确保无界泛型父类型下的声明方法注解可被正确合并识别。
   - **参考公告**：https://spring.io/security/cve-2025-41249
 
-- [ ] **CVE-2026-41842** — 版本化静态资源解析 DoS
+- [x] **CVE-2026-41842** — 版本化静态资源解析 DoS
   - **级别 / 商业修复版本**：High / 5.3.49
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`spring-webmvc/src/main/java/org/springframework/web/servlet/resource/VersionResourceResolver.java`、`spring-webflux/src/main/java/org/springframework/web/reactive/resource/VersionResourceResolver.java`）
   - **漏洞描述与触发条件**：启用基于文件系统的版本化静态资源解析时，攻击者发送特定慢速或恶意构造的请求，导致 HTTP 连接和工作线程被长期占用，引发拒绝服务。
   - **修复要点**：对版本化资源解析路径增加前置合法性过滤与资源匹配限制，避免昂贵且无效的文件系统/流读取操作。
   - **参考公告**：https://spring.io/security/cve-2026-41842
 
-- [ ] **CVE-2026-41843** — 版本化静态资源路径穿越
+- [x] **CVE-2026-41843** — 版本化静态资源路径穿越
   - **级别 / 商业修复版本**：High / 5.3.49
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`VersionResourceResolver.java`、`PathResourceResolver.java`）
   - **漏洞描述与触发条件**：在启用版本化静态资源支持且从文件系统提供资源时，如果攻击者可获取或猜测资源元数据，可利用版本策略解析过程中的路径拼接进行路径穿越。
@@ -162,7 +162,7 @@
   - **修复要点**：确保在所有终止信号（`onError`、`onCancel`、异常中断）路径上可靠释放并删除 Multipart 临时文件。
   - **参考公告**：https://spring.io/security/cve-2026-22740
 
-- [ ] **CVE-2026-22745** — Windows 平台静态资源慢解析 DoS
+- [x] **CVE-2026-22745** — Windows 平台静态资源慢解析 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.48+
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`PathResourceResolver.java`）
   - **漏洞描述与触发条件**：在 Windows 平台上从文件系统提供静态资源时，未认证攻击者可发送特制路径触发高开销的文件系统检查（如 `File.canRead()` / UNC 或特殊设备路径检查），阻塞工作线程或连接造成 DoS。
@@ -190,7 +190,7 @@
   - **修复要点**：严格计入所有分片元数据与缓冲占用至 `maxInMemorySize` 及分片数量上限。
   - **参考公告**：https://spring.io/security/cve-2026-41840
 
-- [ ] **CVE-2026-41841** — 静态资源缓存共享导致受保护资源信息泄露
+- [x] **CVE-2026-41841** — 静态资源缓存共享导致受保护资源信息泄露
   - **级别 / 商业修复版本**：Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`spring-webmvc/src/main/java/org/springframework/web/servlet/resource/CachingResourceResolver.java`、`spring-webflux/src/main/java/org/springframework/web/reactive/resource/CachingResourceResolver.java`）
   - **漏洞描述与触发条件**：当配置了多个静态资源处理器且共享缓存并存在鉴权差异时，若公开资源与受保护资源同名，缓存命中可能将受保护资源内容返回给未授权用户。
@@ -334,7 +334,7 @@
 
 ## 四、Low（低危，5 项）
 
-- [ ] **CVE-2026-22741** — 静态资源 `Accept-Encoding` 解析不一致导致缓存投毒
+- [x] **CVE-2026-22741** — 静态资源 `Accept-Encoding` 解析不一致导致缓存投毒
   - **级别 / 商业修复版本**：Low / 5.3.48+
   - **受影响模块与核心代码**：`spring-webmvc`、`spring-webflux`（`CachingResourceResolver.java`、`EncodedResourceResolver.java`）
   - **漏洞描述与触发条件**：启用静态资源链缓存和编码资源解析（如 gzip/br）时，对 `Accept-Encoding` 头的解析不一致可使攻击者污染资源缓存，返回错误编码的内容。
