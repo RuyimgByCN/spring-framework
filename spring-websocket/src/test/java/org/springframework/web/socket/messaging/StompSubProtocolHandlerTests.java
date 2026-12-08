@@ -518,6 +518,46 @@ public class StompSubProtocolHandlerTests {
 		verify(runnable, times(1)).run();
 	}
 
+	@Test  // CVE-2025-41254
+	public void sendWithoutConnectIsRejected() {
+		this.protocolHandler.afterSessionStarted(this.session, this.channel);
+		TextMessage message = StompTextMessageBuilder.create(StompCommand.SEND)
+				.headers("destination:/app/foo").build();
+		this.protocolHandler.handleMessageFromClient(this.session, message, this.channel);
+
+		verifyNoInteractions(this.channel);
+		assertThat(this.session.getSentMessages()).hasSize(1);
+		TextMessage actual = (TextMessage) this.session.getSentMessages().get(0);
+		assertThat(actual.getPayload()).startsWith("ERROR");
+	}
+
+	@Test  // CVE-2025-41254
+	public void duplicateConnectIsRejected() {
+		this.protocolHandler.afterSessionStarted(this.session, this.channel);
+
+		TextMessage connect = StompTextMessageBuilder.create(StompCommand.CONNECT).build();
+		this.protocolHandler.handleMessageFromClient(this.session, connect, this.channel);
+		verify(this.channel, times(1)).send(any());
+
+		this.protocolHandler.handleMessageFromClient(this.session, connect, this.channel);
+		verifyNoMoreInteractions(this.channel);
+		assertThat(this.session.getSentMessages()).hasSize(1);
+		TextMessage actual = (TextMessage) this.session.getSentMessages().get(0);
+		assertThat(actual.getPayload()).startsWith("ERROR");
+	}
+
+	@Test  // CVE-2025-41254
+	public void failedConnectStopsFurtherMessagesAndCleansSession() {
+		MessageChannel rejectingChannel = mock(MessageChannel.class);
+		given(rejectingChannel.send(any())).willReturn(false);
+
+		this.protocolHandler.afterSessionStarted(this.session, rejectingChannel);
+		TextMessage bundled = new TextMessage("CONNECT\n\n\0SEND\ndestination:/app/foo\n\n\0");
+		this.protocolHandler.handleMessageFromClient(this.session, bundled, rejectingChannel);
+
+		verify(rejectingChannel, times(1)).send(any());
+	}
+
 
 	private static class UniqueUser extends TestPrincipal implements DestinationUserNameProvider {
 

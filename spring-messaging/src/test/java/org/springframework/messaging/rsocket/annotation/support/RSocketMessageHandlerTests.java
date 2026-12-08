@@ -19,9 +19,13 @@ package org.springframework.messaging.rsocket.annotation.support;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import io.rsocket.ConnectionSetupPayload;
+import io.rsocket.Payload;
 import io.rsocket.frame.FrameType;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -34,16 +38,20 @@ import org.springframework.core.codec.ByteBufferEncoder;
 import org.springframework.core.codec.CharSequenceEncoder;
 import org.springframework.core.codec.StringDecoder;
 import org.springframework.messaging.Message;
+import org.springframework.messaging.ReactiveMessageHandler;
 import org.springframework.messaging.handler.CompositeMessageCondition;
 import org.springframework.messaging.handler.DestinationPatternsMessageCondition;
 import org.springframework.messaging.handler.HandlerMethod;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.rsocket.DefaultMetadataExtractor;
+import org.springframework.messaging.rsocket.MetadataExtractor;
+import org.springframework.messaging.rsocket.RSocketRequester;
 import org.springframework.messaging.rsocket.RSocketStrategies;
 import org.springframework.messaging.rsocket.annotation.ConnectMapping;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.util.AntPathMatcher;
+import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.RouteMatcher;
 import org.springframework.util.SimpleRouteMatcher;
@@ -262,6 +270,35 @@ public class RSocketMessageHandlerTests {
 		Message<Object> message = MessageBuilder.createMessage("", headers.getMessageHeaders());
 
 		handler.handleNoMatch(route, message);
+	}
+
+	@Test  // CVE-2026-47888
+	public void malformedSetupPayloadIsReleasedWhenCreateHeadersFails() {
+		RSocketStrategies strategies = RSocketStrategies.builder()
+				.encoder(new ByteArrayEncoder())
+				.decoder(new ByteArrayDecoder())
+				.build();
+		MetadataExtractor failingExtractor = (payload, mimeType) -> {
+			throw new IllegalArgumentException("Malformed metadata");
+		};
+		MessagingRSocket socket = new MessagingRSocket(
+				MimeTypeUtils.APPLICATION_JSON, MimeTypeUtils.APPLICATION_JSON, failingExtractor,
+				Mockito.mock(RSocketRequester.class), Mockito.mock(ReactiveMessageHandler.class),
+				new SimpleRouteMatcher(new AntPathMatcher()), strategies);
+
+		AtomicInteger refCnt = new AtomicInteger(1);
+		ConnectionSetupPayload setupPayload = Mockito.mock(ConnectionSetupPayload.class);
+		Mockito.when(setupPayload.refCnt()).thenAnswer(inv -> refCnt.get());
+		Mockito.when(setupPayload.retain()).thenAnswer(inv -> {
+			refCnt.incrementAndGet();
+			return setupPayload;
+		});
+		Mockito.when(setupPayload.release()).thenAnswer(inv -> refCnt.decrementAndGet() == 0);
+
+		assertThatThrownBy(() -> socket.handleConnectionSetupPayload(setupPayload))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("Malformed metadata");
+		assertThat(refCnt.get()).isEqualTo(1);
 	}
 
 

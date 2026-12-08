@@ -2,7 +2,7 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`41 / 48` 已修复
+- **当前修复进度**：`47 / 48` 已修复
 - **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
@@ -13,9 +13,9 @@
 | --- | ---: | ---: |
 | Critical（严重） | 2 | 2 |
 | High（高危） | 10 | 10 |
-| Medium（中危） | 31 | 25 |
+| Medium（中危） | 31 | 31 |
 | Low（低危） | 5 | 4 |
-| **合计** | **48** | **41** |
+| **合计** | **48** | **47** |
 
 ---
 
@@ -141,7 +141,7 @@
   - **修复要点**：对 `ContentDisposition` 文件名编码与头输出进行严格转义/过滤。
   - **参考公告**：https://spring.io/security/cve-2025-41234
 
-- [ ] **CVE-2025-41254** — STOMP over WebSocket CSRF / 安全绕过
+- [x] **CVE-2025-41254** — STOMP over WebSocket CSRF / 安全绕过
   - **级别 / 商业修复版本**：Medium / 5.3.45+
   - **受影响模块与核心代码**：`spring-messaging`、`spring-websocket`（`spring-messaging/src/main/java/org/springframework/messaging/simp/broker/SimpleBrokerMessageHandler.java`）
   - **漏洞描述与触发条件**：STOMP over WebSocket 应用中，攻击者可通过特定消息/连接流程绕过安全与 CSRF 防护向受保护目的地发送未经授权的 STOMP 消息。
@@ -169,7 +169,7 @@
   - **修复要点**：在访问本地文件系统检查前拦截 Windows 非法设备名、UNC 路径及异常路径模式。
   - **参考公告**：https://spring.io/security/cve-2026-22745
 
-- [ ] **CVE-2026-41838** — WebSocket Session ID 可预测
+- [x] **CVE-2026-41838** — WebSocket Session ID 可预测
   - **级别 / 商业修复版本**：Medium / 5.3.49 / 5.3.52
   - **受影响模块与核心代码**：`spring-websocket`（`spring-websocket/src/main/java/org/springframework/web/socket/server/support/DefaultHandshakeHandler.java`）
   - **漏洞描述与触发条件**：`spring-websocket` 生成 WebSocket Session ID 时未使用密码学安全的随机数生成器（或熵不足），在授权规则较弱的场景下存在会话劫持风险。
@@ -260,7 +260,7 @@
   - **修复要点**：对 `UrlFilenameViewController` 提取出的视图名校验危险前缀或路径结构，防止生成外部重定向目标。
   - **参考公告**：https://spring.io/security/cve-2026-47887
 
-- [ ] **CVE-2026-47888** — `RSocketMessageHandler` 畸形 `SETUP` 帧内存泄漏 DoS
+- [x] **CVE-2026-47888** — `RSocketMessageHandler` 畸形 `SETUP` 帧内存泄漏 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.49+
   - **受影响模块与核心代码**：`spring-messaging`（`spring-messaging/src/main/java/org/springframework/messaging/rsocket/annotation/support/RSocketMessageHandler.java`）
   - **漏洞描述与触发条件**：攻击者反复发起 RSocket 连接并发送包含无效元数据的畸形 `SETUP` 帧时，服务端错误处理路径未释放或泄漏资源/内存，最终导致 OOM。
@@ -302,21 +302,21 @@
   - **修复要点**：进一步严格化 Multipart 分片头与边界解析状态机。
   - **参考公告**：https://spring.io/security/cve-2026-59389
 
-- [ ] **CVE-2026-59390** — 直接配置 `WebSocketHttpRequestHandler` 缺少默认 `Origin` 校验（CSWSH）
+- [x] **CVE-2026-59390** — 直接配置 `WebSocketHttpRequestHandler` 缺少默认 `Origin` 校验（CSWSH）
   - **级别 / 商业修复版本**：Medium / 5.3.50 / 5.3.51
   - **受影响模块与核心代码**：`spring-websocket`（`spring-websocket/src/main/java/org/springframework/web/socket/server/support/WebSocketHttpRequestHandler.java`）
   - **漏洞描述与触发条件**：当应用直接实例化并配置 `WebSocketHttpRequestHandler`（而非通过 `WebSocketHandlerRegistry`）时，默认未配置同源校验拦截器，导致易受跨站 WebSocket 劫持（CSWSH）攻击。
   - **修复要点**：在 `WebSocketHttpRequestHandler` 默认握手拦截器链中启用合理的默认 `OriginHandshakeInterceptor`（同源策略）。
   - **参考公告**：https://spring.io/security/cve-2026-59390
 
-- [ ] **CVE-2026-59391** — STOMP Broker Relay 消息走私与目标授权绕过
+- [x] **CVE-2026-59391** — STOMP Broker Relay 消息走私与目标授权绕过
   - **级别 / 商业修复版本**：Medium / 5.3.50+
   - **受影响模块与核心代码**：`spring-messaging`（`spring-messaging/src/main/java/org/springframework/messaging/simp/stomp/StompBrokerRelayMessageHandler.java`）
   - **漏洞描述与触发条件**：使用外部 STOMP Broker 并通过 Spring `StompBrokerRelayMessageHandler` 转发时，已认证用户可发送特定序列的 STOMP 帧走私消息，绕过目标地址（destination）授权检查。
   - **修复要点**：在 STOMP 解码与中继转发环节严格校验帧头/帧体边界和禁止保留或注入分隔符。
   - **参考公告**：https://spring.io/security/cve-2026-59391
 
-- [ ] **CVE-2026-59392** — STOMP over SockJS 用户定向消息泄露
+- [x] **CVE-2026-59392** — STOMP over SockJS 用户定向消息泄露
   - **级别 / 商业修复版本**：Medium / 5.3.50+
   - **受影响模块与核心代码**：`spring-messaging`、`spring-websocket`（`UserDestinationMessageHandler` / SockJS 会话路由）
   - **漏洞描述与触发条件**：使用 STOMP over SockJS 且通过 `SimpMessagingTemplate.convertAndSendToUser` 向特定用户推送消息时，已认证攻击者可通过操纵 SockJS 会话接收本应发送给其他活跃用户的消息。
