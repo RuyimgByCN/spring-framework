@@ -82,6 +82,7 @@ public class OpMultiply extends Operator {
 		Object rightOperand = getRightOperand().getValueInternal(state).getValue();
 
 		if (leftOperand instanceof Number && rightOperand instanceof Number) {
+			state.trackOperation();
 			Number leftNumber = (Number) leftOperand;
 			Number rightNumber = (Number) rightOperand;
 
@@ -120,8 +121,9 @@ public class OpMultiply extends Operator {
 		if (leftOperand instanceof String && rightOperand instanceof Integer) {
 			String text = (String) leftOperand;
 			int count = (Integer) rightOperand;
+			checkRepeatedTextSize(text, count);
+			state.trackOperation();
 			int requestedSize = text.length() * count;
-			checkRepeatedTextSize(requestedSize);
 			StringBuilder result = new StringBuilder(requestedSize);
 			for (int i = 0; i < count; i++) {
 				result.append(text);
@@ -132,8 +134,13 @@ public class OpMultiply extends Operator {
 		return state.operate(Operation.MULTIPLY, leftOperand, rightOperand);
 	}
 
-	private void checkRepeatedTextSize(int requestedSize) {
-		if (requestedSize > MAX_REPEATED_TEXT_SIZE) {
+	private void checkRepeatedTextSize(String text, int count) {
+		if (count < 0) {
+			throw new SpelEvaluationException(getStartPosition(),
+					SpelMessage.NEGATIVE_REPEATED_TEXT_COUNT, count);
+		}
+		long result = (long) text.length() * (long) count;
+		if (result < 0 || result > MAX_REPEATED_TEXT_SIZE) {
 			throw new SpelEvaluationException(getStartPosition(),
 					SpelMessage.MAX_REPEATED_TEXT_SIZE_EXCEEDED, MAX_REPEATED_TEXT_SIZE);
 		}

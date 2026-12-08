@@ -284,6 +284,29 @@ public class PropertyAccessTests extends AbstractExpressionTests {
 			.extracting(SpelEvaluationException::getMessageCode).isEqualTo(SpelMessage.ARRAY_INDEX_OUT_OF_BOUNDS);
 	}
 
+	@Test
+	void voidPropertyGetterIsNotReadable() {
+		EvaluationContext context = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+		Expression expression = parser.parseExpression("nothing");
+		assertThatSpelEvaluationException()
+				.isThrownBy(() -> expression.getValue(context, new VoidGetterBean()))
+				.extracting(SpelEvaluationException::getMessageCode)
+				.isEqualTo(SpelMessage.PROPERTY_OR_FIELD_NOT_READABLE);
+
+		StandardEvaluationContext standardContext = new StandardEvaluationContext(new VoidGetterBean());
+		assertThatSpelEvaluationException()
+				.isThrownBy(() -> expression.getValue(standardContext))
+				.extracting(SpelEvaluationException::getMessageCode)
+				.isEqualTo(SpelMessage.PROPERTY_OR_FIELD_NOT_READABLE);
+	}
+
+
+	static class VoidGetterBean {
+
+		public void getNothing() {
+		}
+	}
+
 
 	private ThrowableTypeAssert<SpelEvaluationException> assertThatSpelEvaluationException() {
 		return assertThatExceptionOfType(SpelEvaluationException.class);

@@ -17,6 +17,8 @@
 package org.springframework.expression.spel;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 
 import org.junit.jupiter.api.Disabled;
@@ -169,6 +171,16 @@ public class ConstructorInvocationTests extends AbstractExpressionTests {
 
 		ctx.setConstructorResolvers(copy);
 		assertThat(ctx.getConstructorResolvers().size()).isEqualTo(2);
+	}
+
+	@Test
+	void cachedConstructorExecutorClearedWhenResolversRemoved() {
+		StandardEvaluationContext ctx = new StandardEvaluationContext();
+		Expression expr = parser.parseExpression("new java.util.Date(0L)");
+		assertThat(expr.getValue(ctx)).isEqualTo(new Date(0L));
+
+		ctx.setConstructorResolvers(Collections.emptyList());
+		assertThatException().isThrownBy(() -> expr.getValue(ctx));
 	}
 
 

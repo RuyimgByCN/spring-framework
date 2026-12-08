@@ -28,6 +28,7 @@ import org.springframework.expression.spel.standard.SpelExpression;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.expression.spel.SpelMessage.MAX_CONCATENATED_STRING_LENGTH_EXCEEDED;
 import static org.springframework.expression.spel.SpelMessage.MAX_REPEATED_TEXT_SIZE_EXCEEDED;
+import static org.springframework.expression.spel.SpelMessage.NEGATIVE_REPEATED_TEXT_COUNT;
 
 /**
  * Tests the evaluation of expressions using various operators.
@@ -577,6 +578,11 @@ class OperatorTests extends AbstractExpressionTests {
 
 		// 4 is the position of the '*' (repeat operator)
 		evaluateAndCheckError("'a' * 257", String.class, MAX_REPEATED_TEXT_SIZE_EXCEEDED, 4);
+
+		// Negative repeat count or int overflow
+		evaluateAndCheckError("'abc' * -1", String.class, NEGATIVE_REPEATED_TEXT_COUNT, 6, -1);
+		evaluateAndCheckError("'ab' * " + (Integer.MAX_VALUE / 2 + 1), String.class, MAX_REPEATED_TEXT_SIZE_EXCEEDED, 5);
+		evaluateAndCheckError("'abc' * " + Integer.MAX_VALUE, String.class, MAX_REPEATED_TEXT_SIZE_EXCEEDED, 6);
 	}
 
 	@Test

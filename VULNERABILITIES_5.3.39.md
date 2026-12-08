@@ -2,7 +2,7 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`16 / 48` 已修复
+- **当前修复进度**：`22 / 48` 已修复
 - **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
@@ -12,10 +12,10 @@
 | 严重级别 | 数量 | 已修复 |
 | --- | ---: | ---: |
 | Critical（严重） | 2 | 2 |
-| High（高危） | 10 | 8 |
-| Medium（中危） | 31 | 5 |
-| Low（低危） | 5 | 1 |
-| **合计** | **48** | **16** |
+| High（高危） | 10 | 10 |
+| Medium（中危） | 31 | 8 |
+| Low（低危） | 5 | 2 |
+| **合计** | **48** | **22** |
 
 ---
 
@@ -81,14 +81,14 @@
   - **修复要点**：在 `VersionResourceResolver` 移除/还原版本片段后再次进行严格的路径穿越校验。
   - **参考公告**：https://spring.io/security/cve-2026-41843
 
-- [ ] **CVE-2026-41849** — SpEL 表达式整数溢出导致 DoS
+- [x] **CVE-2026-41849** — SpEL 表达式整数溢出导致 DoS
   - **级别 / 商业修复版本**：High / 5.3.49
   - **受影响模块与核心代码**：`spring-expression`
   - **漏洞描述与触发条件**：解析或求值外部可控的 SpEL 表达式时，特定表达式可触发整数溢出，导致异常循环、超大内存分配或过度 CPU 消耗。
   - **修复要点**：在 SpEL 算术运算、索引/重复/集合切片与容量计算处增加溢出检查与上限约束。
   - **参考公告**：https://spring.io/security/cve-2026-41849
 
-- [ ] **CVE-2026-41850** — SpEL 表达式算法复杂度 DoS
+- [x] **CVE-2026-41850** — SpEL 表达式算法复杂度 DoS
   - **级别 / 商业修复版本**：High / 5.3.49
   - **受影响模块与核心代码**：`spring-expression`
   - **漏洞描述与触发条件**：应用对不可信输入执行 SpEL 表达式求值时，恶意构造的嵌套/重复求值表达式可引发非线性时间或空间复杂度膨胀，耗尽 CPU 与内存。
@@ -225,7 +225,7 @@
   - **修复要点**：确保 Kotlin Router DSL 与协程路由包装层正确传递过滤器链传入的 `ServerRequest` 实例。
   - **参考公告**：https://spring.io/security/cve-2026-41847
 
-- [ ] **CVE-2026-41851** — SpEL 无界缓存增长导致内存耗尽 DoS
+- [x] **CVE-2026-41851** — SpEL 无界缓存增长导致内存耗尽 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-expression`
   - **漏洞描述与触发条件**：高频求值大量动态变化的 SpEL 表达式（例如内置正则缓存或反射/编译器元数据缓存）时，缓存缺乏容量上限与淘汰策略，最终导致内存耗尽。
@@ -246,7 +246,7 @@
   - **修复要点**：对齐 RFC 3986 URI 解析规则，拒绝含歧义主机/userinfo 结构的非法 URL。
   - **参考公告**：https://spring.io/security/cve-2026-41854
 
-- [ ] **CVE-2026-47886** — SpEL `BigDecimal`/`BigInteger` 幂运算（`^`）无界指数 DoS
+- [x] **CVE-2026-47886** — SpEL `BigDecimal`/`BigInteger` 幂运算（`^`）无界指数 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.49+
   - **受影响模块与核心代码**：`spring-expression`（`spring-expression/src/main/java/org/springframework/expression/spel/ast/OperatorPower.java`）
   - **漏洞描述与触发条件**：求值用户可控的 SpEL 表达式时，对 `BigDecimal` 或 `BigInteger` 操作数使用幂运算符 `^` 并传入极大指数，会触发海量运算耗尽 CPU 与堆内存。
@@ -288,7 +288,7 @@
   - **修复要点**：在嵌套集合与各层级绑定过程中严格校 `autoGrowCollectionLimit`。
   - **参考公告**：https://spring.io/security/cve-2026-59282
 
-- [ ] **CVE-2026-59283** — SpEL 编译器模式（`IMMEDIATE` / `MIXED`）下 `SimpleEvaluationContext` 安全限制绕过与类加载泄漏
+- [x] **CVE-2026-59283** — SpEL 编译器模式（`IMMEDIATE` / `MIXED`）下 `SimpleEvaluationContext` 安全限制绕过与类加载泄漏
   - **级别 / 商业修复版本**：Medium / 5.3.50
   - **受影响模块与核心代码**：`spring-expression`（`spring-expression/src/main/java/org/springframework/expression/spel/standard/SpelCompiler.java`）
   - **漏洞描述与触发条件**：当 SpEL 编译器模式设为 `IMMEDIATE` 或 `MIXED` 时，通过 `SimpleEvaluationContext` 求值可能绕过既定安全防护限制，并导致动态编译类加载器持续增长引发 Metaspace/内存泄漏。
@@ -348,7 +348,7 @@
   - **修复要点**：对传入模式中的冗余通配符进行归一/限制复杂度，或重构易回溯子正则。
   - **参考公告**：https://spring.io/security/cve-2026-41848
 
-- [ ] **CVE-2026-41852** — SpEL 受限上下文中属性访问允许调用无参方法
+- [x] **CVE-2026-41852** — SpEL 受限上下文中属性访问允许调用无参方法
   - **级别 / 商业修复版本**：Low-Medium / 5.3.49
   - **受影响模块与核心代码**：`spring-expression`（`spring-expression/src/main/java/org/springframework/expression/spel/support/ReflectivePropertyAccessor.java`）
   - **漏洞描述与触发条件**：在只读或受限的 SpEL 求值上下文中，属性访问器仍可能错误地解析并调用无参（甚至返回 `void` 且带副作用的）方法。

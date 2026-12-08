@@ -545,6 +545,14 @@ class EvaluationTests extends AbstractExpressionTests {
 			evaluateAndCheckError("'abc' matches '" + pattern + "'", Boolean.class, SpelMessage.MAX_REGEX_LENGTH_EXCEEDED);
 		}
 
+		@Test
+		void matchesWithBoundedPatternCache() {
+			for (int i = 0; i < 300; i++) {
+				Expression expr = parser.parseExpression("'item" + i + "' matches '^item" + i + "$'");
+				assertThat(expr.getValue(context, Boolean.class)).isTrue();
+			}
+		}
+
 	}
 
 	@Nested
@@ -784,6 +792,131 @@ class EvaluationTests extends AbstractExpressionTests {
 		@Test
 		void methodCallWithRootReferenceThroughParameterThatIsAFunctionCall() {
 			evaluate("placeOfBirth.doubleIt(#reverseInt(inventions.length,2,3)[2])", 18, Integer.class);
+		}
+
+	}
+
+	@Nested
+	class BetweenOperatorTests {
+
+		/**
+		 * The inline list tracks 3 operations (1 for the list and 1 for each element),
+		 * and the between operator tracks 1 operation for each comparison.
+		 */
+		@ParameterizedTest
+		@CsvSource({
+			"0,  4",
+			"5,  5",
+			"11, 5"
+		})
+		void betweenOperatorTracksEachComparison(int value, int expectedOperations) {
+			assertMaxOperations("#root between {1, 10}", value, expectedOperations);
+		}
+
+	}
+
+	@Nested
+	class MaxOperationsTests {
+
+		@Test
+		void maxOperationsExceededOnArithmeticChain() {
+			assertMaxOperations("1 + 2 + 3 + 4 + 5", new Object(), 4);
+		}
+
+		@Test
+		void maxOperationsEnforcedForConstantInlineList() {
+			// 1 for the list + 3 elements = 4 operations
+			assertMaxOperations("{1, 2, 3}", new Object(), 4);
+			// Lazy constant creation: parsing succeeds even when limit is tiny, evaluation fails
+			SpelExpressionParser strictParser = new SpelExpressionParser(new SpelParserConfiguration(
+					SpelCompilerMode.OFF, null, false, false, Integer.MAX_VALUE, 10_000, 2));
+			Expression expr = strictParser.parseExpression("{1, 2, 3}");
+			assertThatExceptionOfType(SpelEvaluationException.class)
+					.isThrownBy(() -> expr.getValue(SimpleEvaluationContext.forReadOnlyDataBinding().build()))
+					.satisfies(ex -> assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_OPERATIONS_EXCEEDED));
+		}
+
+		@Test
+		void maxOperationsEnforcedForConstantInlineMap() {
+			// 1 for the map + 2 entries = 3 operations
+			assertMaxOperations("{a: 1, b: 2}", new Object(), 3);
+			SpelExpressionParser strictParser = new SpelExpressionParser(new SpelParserConfiguration(
+					SpelCompilerMode.OFF, null, false, false, Integer.MAX_VALUE, 10_000, 2));
+			Expression expr = strictParser.parseExpression("{a: 1, b: 2}");
+			assertThatExceptionOfType(SpelEvaluationException.class)
+					.isThrownBy(() -> expr.getValue(SimpleEvaluationContext.forReadOnlyDataBinding().build()))
+					.satisfies(ex -> assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_OPERATIONS_EXCEEDED));
+		}
+
+	}
+
+	@Nested
+	class PowerOperatorTests {
+
+		private final EvaluationContext context = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+
+		// Use a small limit (16 bits) to verify behavior in tests.
+		private static final int TEST_MAX_RESULT_BITS = 16;
+
+		private final SpelExpressionParser limitedParser = new SpelExpressionParser(
+				new SpelParserConfiguration(SpelCompilerMode.OFF, null, false, false,
+						0, 10, 10, TEST_MAX_RESULT_BITS));
+
+
+		@Test
+		void powerOperatorWithBigDecimal() {
+			context.setVariable("bd", BigDecimal.valueOf(2.0));
+			Expression expr = parser.parseExpression("#bd ^ 4");
+			assertThat(expr.getValue(context, BigDecimal.class)).isEqualByComparingTo("16");
+		}
+
+		@Test
+		void powerOperatorWithBigDecimalUnderResultLimit() {
+			// BigDecimal.valueOf(2.0).unscaledValue().bitLength() = 5
+			// 5 * 3 = 15 bits <= TEST_MAX_RESULT_BITS (16)
+			context.setVariable("bd", BigDecimal.valueOf(2.0));
+			Expression expr = limitedParser.parseExpression("#bd ^ 3");
+			assertThat(expr.getValue(context, BigDecimal.class)).isEqualByComparingTo("8");
+		}
+
+		@Test
+		void powerOperatorWithBigDecimalExceedingResultLimit() {
+			// 5 * 4 = 20 bits > TEST_MAX_RESULT_BITS (16)
+			context.setVariable("bd", BigDecimal.valueOf(2.0));
+			evaluateAndCheckError(limitedParser, context, "#bd ^ 4", BigDecimal.class,
+					SpelMessage.MAX_BIG_POWER_RESULT_EXCEEDED,
+					4,  // power operator position
+					5,  // base bit length
+					4,  // exponent
+					TEST_MAX_RESULT_BITS);
+		}
+
+		@Test
+		void powerOperatorWithBigInteger() {
+			context.setVariable("bi", BigInteger.valueOf(2));
+			Expression expr = parser.parseExpression("#bi ^ 4");
+			assertThat(expr.getValue(context, BigInteger.class)).isEqualTo(BigInteger.valueOf(16));
+		}
+
+		@Test
+		void powerOperatorWithBigIntegerUnderResultLimit() {
+			// BigInteger.valueOf(2).bitLength() = 2
+			// 2 * 8 = 16 bits == TEST_MAX_RESULT_BITS (16)
+			context.setVariable("bi", BigInteger.valueOf(2));
+			Expression expr = limitedParser.parseExpression("#bi ^ 8");
+			assertThat(expr.getValue(context, BigInteger.class)).isEqualTo(BigInteger.valueOf(256));
+		}
+
+		@Test
+		void powerOperatorWithBigIntegerExceedingResultLimit() {
+			// 2 * 9 = 18 bits > TEST_MAX_RESULT_BITS (16)
+			context.setVariable("bi", BigInteger.valueOf(2));
+			evaluateAndCheckError(limitedParser, context, "#bi ^ 9", BigInteger.class,
+					SpelMessage.MAX_BIG_POWER_RESULT_EXCEEDED,
+					4,  // power operator position
+					2,  // base bit length
+					9,  // exponent
+					TEST_MAX_RESULT_BITS);
 		}
 
 	}
