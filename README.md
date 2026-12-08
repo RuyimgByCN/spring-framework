@@ -2,9 +2,9 @@
 >
 > 本仓库为基于官方开源最终版 `Spring Framework 5.3.39`（Apache License 2.0）的非官方个人维护分支（与 Broadcom / Spring 官方团队无关），按 Apache 2.0 协议的 `"AS IS"` 条款开源提供：
 > - 支持在 **JDK 25 + Gradle 9.2.1** 下构建，产物保持 **Java 8 字节码兼容**（`targetCompatibility = 1.8`）；
-> - 从开源上游 `6.x` / `7.x` 回溯移植了 `5.3.39` 受影响的 **55 个 CVE 安全补丁**，详见 [VULNERABILITIES_5.3.39.md](VULNERABILITIES_5.3.39.md)；
+> - 从开源上游 `6.x` / `7.x` 回溯移植了 `5.3.39` 受影响的 **56 个 CVE 安全补丁**，详见 [VULNERABILITIES_5.3.39.md](VULNERABILITIES_5.3.39.md)；
 > - 预编译 JAR 与校验文件见 [Release `5.3.51-unofficial-20261208`](https://github.com/RuyimgByCN/spring-framework/releases/tag/5.3.51-unofficial-20261208)（版本号前缀对齐商业支持 `5.3.51` 的公开 CVE 修复基线，非官方商业构建）。
-> - This is an **unofficial fork** of `Spring Framework 5.3.39` with JDK 25 build support and 55 open-source security backports from upstream `6.x`/`7.x`. It is not affiliated with or endorsed by Broadcom / VMware / the Spring team and is provided on an `"AS IS"` basis under Apache License 2.0.
+> - This is an **unofficial fork** of `Spring Framework 5.3.39` with JDK 25 build support and 56 open-source security backports from upstream `6.x`/`7.x`. It is not affiliated with or endorsed by Broadcom / VMware / the Spring team and is provided on an `"AS IS"` basis under Apache License 2.0.
 
 ---
 
