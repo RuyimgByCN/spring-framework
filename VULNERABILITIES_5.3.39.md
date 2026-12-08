@@ -2,7 +2,7 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`31 / 48` 已修复
+- **当前修复进度**：`41 / 48` 已修复
 - **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
@@ -13,9 +13,9 @@
 | --- | ---: | ---: |
 | Critical（严重） | 2 | 2 |
 | High（高危） | 10 | 10 |
-| Medium（中危） | 31 | 16 |
-| Low（低危） | 5 | 3 |
-| **合计** | **48** | **31** |
+| Medium（中危） | 31 | 25 |
+| Low（低危） | 5 | 4 |
+| **合计** | **48** | **41** |
 
 ---
 
@@ -120,7 +120,7 @@
   - **修复要点**：使用 `Locale.ROOT` 或区域无关的小写/大小写不敏感比较逻辑。
   - **参考公告**：https://spring.io/security/cve-2024-38820
 
-- [ ] **CVE-2024-38828** — Spring MVC `@RequestBody byte[]` 参数 DoS
+- [x] **CVE-2024-38828** — Spring MVC `@RequestBody byte[]` 参数 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.42
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/http/converter/ByteArrayHttpMessageConverter.java`）
   - **漏洞描述与触发条件**：Spring MVC 控制器方法接收 `@RequestBody byte[]` 参数时，缺少对未声明合理长度或恶意超大请求体读取内存的限制，易被大请求耗尽内存引发 DoS。
@@ -134,7 +134,7 @@
   - **修复要点**：统一 `DataBinder` 中字段模式匹配与输入字段名的标准化比较规则。
   - **参考公告**：https://spring.io/security/cve-2025-22233
 
-- [ ] **CVE-2025-41234** — 非 ASCII 字符集 `Content-Disposition` 反射文件下载（RFD）攻击
+- [x] **CVE-2025-41234** — 非 ASCII 字符集 `Content-Disposition` 反射文件下载（RFD）攻击
   - **级别 / 商业修复版本**：Medium / 5.3.44+
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/http/ContentDisposition.java`）
   - **漏洞描述与触发条件**：应用使用来源于不可信用户输入的 `filename` 构建带非 ASCII 字符集的 `Content-Disposition` 响应头时，未充分清理的控制或编码字符可触发反射文件下载（RFD）攻击。
@@ -155,7 +155,7 @@
   - **修复要点**：在解析视图模板资源路径时强制进行路径规范化与根目录边界校验。
   - **参考公告**：https://spring.io/security/cve-2026-22737
 
-- [ ] **CVE-2026-22740** — WebFlux Multipart 临时文件未清理导致磁盘耗尽 DoS
+- [x] **CVE-2026-22740** — WebFlux Multipart 临时文件未清理导致磁盘耗尽 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.48
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/http/codec/multipart/DefaultPartHttpMessageReader.java`、`spring-web/src/main/java/org/springframework/http/codec/multipart/SynchronossPartHttpMessageReader.java`）
   - **漏洞描述与触发条件**：WebFlux 处理大于 10KB 的 Multipart 分片时会写入临时文件；当客户端提前断开或响应式流水线发生异常/取消时，临时文件可能遗留未删除，持续攻击会耗尽磁盘空间。
@@ -176,14 +176,14 @@
   - **修复要点**：使用密码学安全的 `IdGenerator` / `SecureRandom` 生成不可预测的 WebSocket Session ID。
   - **参考公告**：https://spring.io/security/cve-2026-41838
 
-- [ ] **CVE-2026-41839** — WebFlux 会话固定（Session Fixation）提权
+- [x] **CVE-2026-41839** — WebFlux 会话固定（Session Fixation）提权
   - **级别 / 商业修复版本**：Medium / 5.3.49 / 5.3.52
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/web/server/session/DefaultWebSessionManager.java`）
   - **漏洞描述与触发条件**：当 WebFlux 应用存在受损子域（如 XSS）时，攻击者可通过会话固定/竞态流程将已知的 Session ID 替换为已认证用户的有效会话。
   - **修复要点**：加固 `WebSession` 创建、ID 变更（`changeSessionId`）及并发持久化逻辑，消除会话固定竞态窗口。
   - **参考公告**：https://spring.io/security/cve-2026-41839
 
-- [ ] **CVE-2026-41840** — WebFlux 恶意 Multipart 请求内存耗尽 DoS
+- [x] **CVE-2026-41840** — WebFlux 恶意 Multipart 请求内存耗尽 DoS
   - **级别 / 商业修复版本**：Medium / 5.3.49 / 5.3.52
   - **受影响模块与核心代码**：`spring-web`（`DefaultPartHttpMessageReader.java`、`SynchronossPartHttpMessageReader.java`）
   - **漏洞描述与触发条件**：WebFlux 解析恶意构造的 Multipart 请求时（如大量空分片、头部或边界异常分片），可能绕过内存限制导致堆内存耗尽。
@@ -232,7 +232,7 @@
   - **修复要点**：将无界缓存替换为有界缓存（LRU/固定上限）。
   - **参考公告**：https://spring.io/security/cve-2026-41851
 
-- [ ] **CVE-2026-41853** — Spring MVC 与 WebFlux Multipart 请求走私
+- [x] **CVE-2026-41853** — Spring MVC 与 WebFlux Multipart 请求走私
   - **级别 / 商业修复版本**：Medium / 5.3.49 / 5.3.53
   - **受影响模块与核心代码**：`spring-web`
   - **漏洞描述与触发条件**：应用部署在 WAF 或反向代理之后并接收 Multipart 请求时，边界或分片头解析差异可能被用于 Multipart 请求走私，绕过前端代理的内容检查。
@@ -267,7 +267,7 @@
   - **修复要点**：修复 `RSocketMessageHandler` 中连接建立失败路径的资源/缓冲释放与状态清理。
   - **参考公告**：https://spring.io/security/cve-2026-47888
 
-- [ ] **CVE-2026-47891** — WebFlux `Jaxb2XmlDecoder` 配合 Aalto XML 绕过 `maxInMemorySize` 限制
+- [x] **CVE-2026-47891** — WebFlux `Jaxb2XmlDecoder` 配合 Aalto XML 绕过 `maxInMemorySize` 限制
   - **级别 / 商业修复版本**：Medium / 5.3.50 / 5.3.51
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/http/codec/xml/Jaxb2XmlDecoder.java`）
   - **漏洞描述与触发条件**：WebFlux 使用 `Jaxb2XmlDecoder` 配合 Aalto XML 解析器处理 XML 时，特制输入可使实际缓冲大小绕过 `maxInMemorySize` 限制导致内存耗尽。
@@ -295,7 +295,7 @@
   - **修复要点**：限制 `SimpleEvaluationContext` 与编译器生成字节码的交互边界，并约束已编译表达式类生成与回收策略。
   - **参考公告**：https://spring.io/security/cve-2026-59283
 
-- [ ] **CVE-2026-59389** — WebFlux Multipart Part 走私
+- [x] **CVE-2026-59389** — WebFlux Multipart Part 走私
   - **级别 / 商业修复版本**：Medium / 5.3.50+
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/http/codec/multipart/DefaultPartHttpMessageReader.java`）
   - **漏洞描述与触发条件**：WebFlux 解析 Multipart 请求并向后端/下游转发分片数据时，特制 Multipart 载荷可造成分片边界解析歧义，进而绕过应用层检查（Part Smuggling）。
@@ -323,7 +323,7 @@
   - **修复要点**：校验 SockJS 会话标识与目标用户归属，防止跨用户会话绑定或订阅盗取。
   - **参考公告**：https://spring.io/security/cve-2026-59392
 
-- [ ] **CVE-2026-59393** — `Jaxb2XmlDecoder` 配合 Aalto XML 绕过 `maxInMemorySize` 后续修复
+- [x] **CVE-2026-59393** — `Jaxb2XmlDecoder` 配合 Aalto XML 绕过 `maxInMemorySize` 后续修复
   - **级别 / 商业修复版本**：Medium / 5.3.51+
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/http/codec/xml/Jaxb2XmlDecoder.java`）
   - **漏洞描述与触发条件**：`CVE-2026-47891` 的后续绕过场景，特定构造的 XML 载荷仍可在 Aalto XML 解析器下突破 `maxInMemorySize` 限制导致内存过量消耗。
@@ -362,7 +362,7 @@
   - **修复要点**：在 SSE 纯文本数据写入时正确处理或转义多行 `data:` 字段，防止注入额外事件帧边界。
   - **参考公告**：https://spring.io/security/cve-2026-59313
 
-- [ ] **CVE-2026-59314** — `Content-Disposition` 未过滤 CRLF 导致 HTTP 响应拆分
+- [x] **CVE-2026-59314** — `Content-Disposition` 未过滤 CRLF 导致 HTTP 响应拆分
   - **级别 / 商业修复版本**：Low / 5.3.50
   - **受影响模块与核心代码**：`spring-web`（`spring-web/src/main/java/org/springframework/http/ContentDisposition.java`）
   - **漏洞描述与触发条件**：使用包含 `\r` / `\n` 的不可信文件名构造 `Content-Disposition` 响应头时，可能导致 HTTP 响应拆分（Response Splitting）。

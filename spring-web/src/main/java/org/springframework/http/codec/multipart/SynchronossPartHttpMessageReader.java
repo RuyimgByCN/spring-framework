@@ -195,6 +195,7 @@ public class SynchronossPartHttpMessageReader extends LoggingCodecSupport implem
 	public Flux<Part> read(ResolvableType elementType, ReactiveHttpInputMessage message, Map<String, Object> hints) {
 		return getFileStorageDirectory().flatMapMany(directory ->
 				Flux.create(new SynchronossPartGenerator(message, directory))
+						.doOnDiscard(Part.class, part -> part.delete().subscribe())
 						.doOnNext(part -> {
 							if (!Hints.isLoggingSuppressed(hints)) {
 								LogFormatUtils.traceDebug(logger, traceOn -> Hints.getLogPrefix(hints) + "Parsed " +
@@ -277,6 +278,7 @@ public class SynchronossPartHttpMessageReader extends LoggingCodecSupport implem
 					.usePartBodyStreamStorageFactory(this.storageFactory)
 					.forNIO(this.listener);
 
+			sink.onCancel(this::cancel);
 			this.inputMessage.getBody().subscribe(this);
 		}
 
@@ -285,11 +287,11 @@ public class SynchronossPartHttpMessageReader extends LoggingCodecSupport implem
 			Assert.state(this.parser != null && this.listener != null, "Not initialized yet");
 
 			int size = buffer.readableByteCount();
-			this.storageFactory.increaseByteCount(size);
 			byte[] resultBytes = new byte[size];
 			buffer.read(resultBytes);
 
 			try {
+				this.storageFactory.increaseByteCount(size);
 				this.parser.write(resultBytes);
 			}
 			catch (IOException ex) {

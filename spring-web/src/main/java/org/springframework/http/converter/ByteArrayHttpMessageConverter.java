@@ -54,8 +54,9 @@ public class ByteArrayHttpMessageConverter extends AbstractHttpMessageConverter<
 	@Override
 	public byte[] readInternal(Class<? extends byte[]> clazz, HttpInputMessage inputMessage) throws IOException {
 		long contentLength = inputMessage.getHeaders().getContentLength();
-		ByteArrayOutputStream bos =
-				new ByteArrayOutputStream(contentLength >= 0 ? (int) contentLength : StreamUtils.BUFFER_SIZE);
+		int initialCapacity = (contentLength >= 0 && contentLength < StreamUtils.BUFFER_SIZE ?
+				(int) contentLength : StreamUtils.BUFFER_SIZE);
+		ByteArrayOutputStream bos = new ByteArrayOutputStream(initialCapacity);
 		StreamUtils.copy(inputMessage.getBody(), bos);
 		return bos.toByteArray();
 	}

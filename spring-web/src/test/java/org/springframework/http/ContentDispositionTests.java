@@ -274,4 +274,27 @@ class ContentDispositionTests {
 						.toString());
 	}
 
+	@Test  // CVE-2026-59314 / CVE-2025-41234
+	void controlCharactersStrippedAndQuotedPairsRoundTrip() {
+		ContentDisposition cd = ContentDisposition.builder("form-\r\ndata")
+				.name("foo\"\r\nbar\\baz")
+				.filename("evil\r\nX-Injected: true\0\u007F.txt")
+				.build();
+		String header = cd.toString();
+		assertThat(header).doesNotContain("\r").doesNotContain("\n").doesNotContain("\0").doesNotContain("\u007F");
+		assertThat(header).isEqualTo(
+				"form-data; name=\"foo\\\"bar\\\\baz\"; filename=\"evilX-Injected: true.txt\"");
+
+		ContentDisposition parsed = ContentDisposition.parse(header);
+		assertThat(parsed.getName()).isEqualTo("foo\"bar\\baz");
+		assertThat(parsed.getFilename()).isEqualTo("evilX-Injected: true.txt");
+		assertThat(parsed.toString()).isEqualTo(header);
+
+		ContentDisposition utf8Cd = ContentDisposition.formData()
+				.filename("\"中文\r\n.txt", StandardCharsets.UTF_8)
+				.build();
+		assertThat(utf8Cd.toString()).isEqualTo(
+				"form-data; filename*=UTF-8''%22%E4%B8%AD%E6%96%87%0D%0A.txt");
+	}
+
 }

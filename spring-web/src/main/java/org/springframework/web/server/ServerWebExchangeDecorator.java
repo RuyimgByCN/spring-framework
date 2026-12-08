@@ -109,6 +109,11 @@ public class ServerWebExchangeDecorator implements ServerWebExchange {
 	}
 
 	@Override
+	public Mono<Void> cleanupMultipart() {
+		return getDelegate().cleanupMultipart();
+	}
+
+	@Override
 	public boolean isNotModified() {
 		return getDelegate().isNotModified();
 	}

@@ -420,4 +420,32 @@ class MimeTypeTests {
 		assertThat(original).isEqualTo(deserialized);
 	}
 
+	@Test  // gh-36730
+	void parseParameterWithQuotedPair() {
+		String s = "text/plain;twelve=\"1\\\"2\"";
+		MimeType mimeType = MimeType.valueOf(s);
+		assertThat(mimeType.getType()).as("Invalid type").isEqualTo("text");
+		assertThat(mimeType.getSubtype()).as("Invalid subtype").isEqualTo("plain");
+		assertThat(mimeType.getParameter("twelve")).isEqualTo("\"1\\\"2\"");
+	}
+
+	@Test  // gh-36971
+	void parseMimeTypeWrappedInQuotes() {
+		assertThatExceptionOfType(InvalidMimeTypeException.class)
+				.isThrownBy(() -> MimeTypeUtils.parseMimeType("\"application/xml\""));
+	}
+
+	@Test  // gh-36841 / CVE-2026-41853
+	void rejectsDuplicateParameters() {
+		assertThatExceptionOfType(InvalidMimeTypeException.class)
+				.isThrownBy(() -> MimeType.valueOf("text/plain;dupe=\"1\";dupe=\"2\""))
+				.withMessageContaining("duplicate parameter");
+		assertThatExceptionOfType(InvalidMimeTypeException.class)
+				.isThrownBy(() -> MimeType.valueOf("text/plain;dupe=\"1\";DUPE=\"2\""))
+				.withMessageContaining("duplicate parameter");
+		assertThatExceptionOfType(InvalidMimeTypeException.class)
+				.isThrownBy(() -> MimeTypeUtils.parseMimeType("multipart/form-data; boundary=a; boundary=b"))
+				.withMessageContaining("duplicate parameter");
+	}
+
 }

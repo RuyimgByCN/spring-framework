@@ -110,7 +110,9 @@ final class PartGenerator extends BaseSubscriber<MultipartParser.Token> {
 
 			sink.onCancel(generator::onSinkCancel);
 			sink.onRequest(l -> generator.requestToken());
-			tokens.subscribe(generator);
+			tokens.doOnDiscard(MultipartParser.BodyToken.class,
+					bodyToken -> DataBufferUtils.release(bodyToken.buffer()))
+					.subscribe(generator);
 		});
 	}
 
@@ -238,6 +240,7 @@ final class PartGenerator extends BaseSubscriber<MultipartParser.Token> {
 	private boolean tooManyParts() {
 		int count = this.partCount.incrementAndGet();
 		if (this.maxParts > 0 && count > this.maxParts) {
+			changeStateInternal(DisposedState.INSTANCE);
 			emitError(new DecodingException("Too many parts (" + count + "/" + this.maxParts + " allowed)"));
 			return true;
 		}
@@ -494,6 +497,16 @@ final class PartGenerator extends BaseSubscriber<MultipartParser.Token> {
 		}
 
 		private void switchToFile(DataBuffer current, long byteCount) {
+			if (PartGenerator.this.maxDiskUsagePerPart != -1 && byteCount > PartGenerator.this.maxDiskUsagePerPart) {
+				DataBufferUtils.release(current);
+				this.content.forEach(DataBufferUtils::release);
+				this.content.clear();
+				emitError(new DataBufferLimitException(
+						"Part exceeded the disk usage limit of " + PartGenerator.this.maxDiskUsagePerPart +
+								" bytes"));
+				return;
+			}
+
 			List<DataBuffer> content = new ArrayList<>(this.content);
 			content.add(current);
 			this.releaseOnDispose = false;
@@ -581,6 +594,11 @@ final class PartGenerator extends BaseSubscriber<MultipartParser.Token> {
 		public void partComplete(boolean finalPart) {
 			this.completed = true;
 			this.finalPart = finalPart;
+			State state = PartGenerator.this.state.get();
+			// fileCreated might have changed our state to WritingFileState
+			if (state != this) {
+				state.partComplete(finalPart);
+			}
 		}
 
 		public void createFile() {
@@ -620,6 +638,11 @@ final class PartGenerator extends BaseSubscriber<MultipartParser.Token> {
 				MultipartUtils.deleteFile(newState.file);
 				this.content.forEach(DataBufferUtils::release);
 			}
+		}
+
+		@Override
+		public boolean canRequest() {
+			return false;
 		}
 
 		@Override

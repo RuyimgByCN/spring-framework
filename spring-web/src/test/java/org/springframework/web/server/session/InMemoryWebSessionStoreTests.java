@@ -19,10 +19,18 @@ package org.springframework.web.server.session;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import org.springframework.beans.DirectFieldAccessor;
@@ -156,6 +164,49 @@ public class InMemoryWebSessionStoreTests {
 		assertThatIllegalStateException().isThrownBy(
 				this::insertSession)
 			.withMessage("Max sessions limit reached: 10000");
+	}
+
+	@Test  // CVE-2026-41839
+	@SuppressWarnings("unchecked")
+	public void changeSessionIdIsAtomicUnderConcurrentSave() throws Exception {
+		WebSession session = this.store.createWebSession().block();
+		assertThat(session).isNotNull();
+		String originalId = session.getId();
+		session.start();
+		session.save().block();
+
+		DirectFieldAccessor accessor = new DirectFieldAccessor(this.store);
+		Map<String, WebSession> sessions = (Map<String, WebSession>) accessor.getPropertyValue("sessions");
+		assertThat(sessions).containsKey(originalId);
+
+		ExecutorService executor = Executors.newFixedThreadPool(4);
+		CountDownLatch latch = new CountDownLatch(20);
+		try {
+			for (int i = 0; i < 20; i++) {
+				final int idx = i;
+				executor.submit(() -> {
+					try {
+						if (idx % 2 == 0) {
+							session.changeSessionId().block();
+						}
+						else {
+							session.save().block();
+						}
+					}
+					finally {
+						latch.countDown();
+					}
+				});
+			}
+			assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+		}
+		finally {
+			executor.shutdownNow();
+		}
+
+		assertThat(sessions).hasSize(1);
+		assertThat(sessions).containsOnlyKeys(session.getId());
+		assertThat(sessions).doesNotContainKey(originalId);
 	}
 
 	private WebSession insertSession() {

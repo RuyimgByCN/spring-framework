@@ -58,6 +58,31 @@ public class ByteArrayHttpMessageConverterTests {
 	}
 
 	@Test
+	public void readWithContentLengthHeaderSet() throws IOException {
+		byte[] body = new byte[]{0x1, 0x2, 0x3, 0x4, 0x5};
+		MockHttpInputMessage inputMessage = new MockHttpInputMessage(body);
+		inputMessage.getHeaders().setContentType(new MediaType("application", "octet-stream"));
+		inputMessage.getHeaders().setContentLength(body.length);
+		byte[] result = converter.read(byte[].class, inputMessage);
+		assertThat(result).as("Invalid result").isEqualTo(body);
+	}
+
+	@Test // CVE-2024-38828
+	public void readWithHugeOrOverflowingContentLengthHeader() throws IOException {
+		byte[] body = new byte[]{0x1, 0x2, 0x3, 0x4, 0x5};
+
+		MockHttpInputMessage hugeMessage = new MockHttpInputMessage(body);
+		hugeMessage.getHeaders().setContentType(MediaType.APPLICATION_OCTET_STREAM);
+		hugeMessage.getHeaders().setContentLength(Integer.MAX_VALUE);
+		assertThat(converter.read(byte[].class, hugeMessage)).isEqualTo(body);
+
+		MockHttpInputMessage overflowMessage = new MockHttpInputMessage(body);
+		overflowMessage.getHeaders().setContentType(MediaType.APPLICATION_OCTET_STREAM);
+		overflowMessage.getHeaders().setContentLength((long) Integer.MAX_VALUE + 100L);
+		assertThat(converter.read(byte[].class, overflowMessage)).isEqualTo(body);
+	}
+
+	@Test
 	public void write() throws IOException {
 		MockHttpOutputMessage outputMessage = new MockHttpOutputMessage();
 		byte[] body = new byte[]{0x1, 0x2};

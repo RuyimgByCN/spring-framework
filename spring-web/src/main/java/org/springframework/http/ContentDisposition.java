@@ -247,11 +247,11 @@ public final class ContentDisposition {
 	public String toString() {
 		StringBuilder sb = new StringBuilder();
 		if (this.type != null) {
-			sb.append(this.type);
+			appendSanitized(sb, this.type);
 		}
 		if (this.name != null) {
 			sb.append("; name=\"");
-			sb.append(this.name).append('\"');
+			appendName(sb, this.name).append('\"');
 		}
 		if (this.filename != null) {
 			if (this.charset == null || StandardCharsets.US_ASCII.equals(this.charset)) {
@@ -352,7 +352,7 @@ public final class ContentDisposition {
 						part.substring(eqIndex + 2, part.length() - 1) :
 						part.substring(eqIndex + 1));
 				if (attribute.equals("name") ) {
-					name = value;
+					name = (value.indexOf('\\') != -1 ? decodeQuotedPairs(value) : value);
 				}
 				else if (attribute.equals("filename*") ) {
 					int idx1 = value.indexOf('\'');
@@ -501,13 +501,13 @@ public final class ContentDisposition {
 	}
 
 	private static String escapeQuotationsInFilename(String filename) {
-		if (filename.indexOf('"') == -1 && filename.indexOf('\\') == -1) {
-			return filename;
-		}
 		boolean escaped = false;
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < filename.length() ; i++) {
 			char c = filename.charAt(i);
+			if (c <= 0x1F || c == 0x7F) {
+				continue;
+			}
 			if (!escaped && c == '"') {
 				sb.append("\\\"");
 			}
@@ -519,6 +519,51 @@ public final class ContentDisposition {
 		// Remove backslash at the end.
 		if (escaped) {
 			sb.deleteCharAt(sb.length() - 1);
+		}
+		return sb.toString();
+	}
+
+	private static StringBuilder appendSanitized(StringBuilder buffer, String value) {
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			if (c <= 0x1F || c == 0x7F) {
+				continue;
+			}
+			buffer.append(c);
+		}
+		return buffer;
+	}
+
+	private static StringBuilder appendName(StringBuilder buffer, String name) {
+		for (int i = 0; i < name.length(); i++) {
+			char c = name.charAt(i);
+			// strip control characters
+			if (c <= 0x1F || c == 0x7F) {
+				continue;
+			}
+			// encode quoted pairs
+			if (c == '"' || c == '\\') {
+				buffer.append('\\');
+			}
+			buffer.append(c);
+		}
+		return buffer;
+	}
+
+	private static String decodeQuotedPairs(String filename) {
+		if (filename.indexOf('\\') == -1) {
+			return filename;
+		}
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < filename.length(); i++) {
+			char c = filename.charAt(i);
+			if (c == '\\' && i + 1 < filename.length()) {
+				i++;
+				sb.append(filename.charAt(i));
+			}
+			else {
+				sb.append(c);
+			}
 		}
 		return sb.toString();
 	}

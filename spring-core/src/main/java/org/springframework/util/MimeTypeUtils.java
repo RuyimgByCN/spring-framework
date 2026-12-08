@@ -24,8 +24,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.stream.Collectors;
@@ -244,7 +244,7 @@ public abstract class MimeTypeUtils {
 						break;
 					}
 				}
-				else if (ch == '"') {
+				else if (ch == '"' && (nextIndex == 0 || mimeType.charAt(nextIndex - 1) != '\\')) {
 					quoted = !quoted;
 				}
 				nextIndex++;
@@ -252,13 +252,15 @@ public abstract class MimeTypeUtils {
 			String parameter = mimeType.substring(index + 1, nextIndex).trim();
 			if (parameter.length() > 0) {
 				if (parameters == null) {
-					parameters = new LinkedHashMap<>(4);
+					parameters = new LinkedCaseInsensitiveMap<>(4, Locale.ROOT);
 				}
 				int eqIndex = parameter.indexOf('=');
 				if (eqIndex >= 0) {
 					String attribute = parameter.substring(0, eqIndex).trim();
 					String value = parameter.substring(eqIndex + 1).trim();
-					parameters.put(attribute, value);
+					if (parameters.put(attribute, value) != null) {
+						throw new InvalidMimeTypeException(mimeType, "duplicate parameter '" + parameter + "'");
+					}
 				}
 			}
 			index = nextIndex;
