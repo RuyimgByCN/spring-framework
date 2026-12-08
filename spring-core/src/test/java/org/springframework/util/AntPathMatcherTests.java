@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /**
  * Unit tests for {@link AntPathMatcher}.
@@ -703,6 +704,21 @@ class AntPathMatcherTests {
 	@Test // gh-23297
 	void isPatternWithNullPath() {
 		assertThat(pathMatcher.isPattern(null)).isFalse();
+	}
+
+	@Test // gh-36799 / CVE-2026-41848
+	void excessiveBacktrackingRejected() {
+		StringBuilder pattern = new StringBuilder("/");
+		StringBuilder path = new StringBuilder("/");
+		for (int i = 0; i < 20; i++) {
+			pattern.append("*a");
+			path.append("aa");
+		}
+		pattern.append("*b");
+
+		assertThatIllegalStateException()
+				.isThrownBy(() -> pathMatcher.match(pattern.toString(), path.toString()))
+				.withMessageContaining("Too many character access attempts");
 	}
 
 }

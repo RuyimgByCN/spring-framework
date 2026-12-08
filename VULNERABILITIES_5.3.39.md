@@ -2,7 +2,7 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`47 / 48` 已修复
+- **当前修复进度**：`48 / 48` 已修复
 - **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
@@ -14,8 +14,8 @@
 | Critical（严重） | 2 | 2 |
 | High（高危） | 10 | 10 |
 | Medium（中危） | 31 | 31 |
-| Low（低危） | 5 | 4 |
-| **合计** | **48** | **47** |
+| Low（低危） | 5 | 5 |
+| **合计** | **48** | **48** |
 
 ---
 
@@ -341,7 +341,7 @@
   - **修复要点**：规范化编码类型及缓存键生成，只缓存标准合法的编码变体。
   - **参考公告**：https://spring.io/security/cve-2026-22741
 
-- [ ] **CVE-2026-41848** — `AntPathMatcher` 正则表达式拒绝服务（ReDoS）
+- [x] **CVE-2026-41848** — `AntPathMatcher` 正则表达式拒绝服务（ReDoS）
   - **级别 / 商业修复版本**：Low / 5.3.49
   - **受影响模块与核心代码**：`spring-core`（`spring-core/src/main/java/org/springframework/util/AntPathMatcher.java`）
   - **漏洞描述与触发条件**：当不可信输入被直接或间接作为模式（pattern）传入 `AntPathMatcher.match` / `matchStart` / `extractUriTemplateVariables` 时，特定通配符组合可引发指数级正则回溯（ReDoS）。
