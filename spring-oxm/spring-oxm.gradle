@@ -1,25 +1,38 @@
-plugins {
-	id "org.unbroken-dome.xjc"
-}
-
 description = "Spring Object/XML Marshalling"
+
+def xjcOutputDir = layout.buildDirectory.dir("generated/sources/xjc/test")
 
 configurations {
 	jibx
+	xjc
 }
 
 dependencies {
 	jibx "org.jibx:jibx-bind:1.3.3"
 	jibx "org.apache.bcel:bcel:6.0"
+	xjc "com.sun.xml.bind:jaxb-xjc:2.3.0.1"
+	xjc "com.sun.xml.bind:jaxb-core:2.3.0.1"
+	xjc "com.sun.xml.bind:jaxb-impl:2.3.0.1"
+	xjc "javax.xml.bind:jaxb-api:2.3.1"
+	xjc "javax.activation:javax.activation-api:1.2.0"
 }
 
-xjc {
-	xjcVersion = '2.2'
+task generateTestXjc(type: JavaExec) {
+	inputs.file("src/test/schema/flight.xsd")
+	outputs.dir(xjcOutputDir)
+	classpath = configurations.xjc
+	mainClass.set("com.sun.tools.xjc.XJCFacade")
+	doFirst {
+		xjcOutputDir.get().asFile.mkdirs()
+	}
+	args("-d", xjcOutputDir.get().asFile.absolutePath, "-p", "org.springframework.oxm.jaxb.test", file("src/test/schema/flight.xsd").absolutePath)
 }
 
 sourceSets {
 	test {
-		xjcTargetPackage = 'org.springframework.oxm.jaxb.test'
+		java {
+			srcDir(generateTestXjc)
+		}
 	}
 }
 

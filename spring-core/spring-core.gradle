@@ -75,7 +75,7 @@ jar {
 
 	// Inline repackaged cglib classes directly into spring-core jar
 	dependsOn cglibRepackJar
-	from(zipTree(cglibRepackJar.archivePath)) {
+	from(zipTree(cglibRepackJar.archiveFile)) {
 		include "org/springframework/cglib/**"
 		exclude "org/springframework/cglib/beans/**"
 		exclude "org/springframework/cglib/core/AbstractClassGenerator*.class"
@@ -88,7 +88,7 @@ jar {
 	}
 
 	dependsOn objenesisRepackJar
-	from(zipTree(objenesisRepackJar.archivePath)) {
+	from(zipTree(objenesisRepackJar.archiveFile)) {
 		include "org/springframework/objenesis/**"
 	}
 }

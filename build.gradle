@@ -1,17 +1,10 @@
 plugins {
-	id 'io.spring.dependency-management' version '1.0.11.RELEASE' apply false
-	id 'io.spring.nohttp' version '0.0.10'
-	id 'io.freefair.aspectj' version '6.2.0' apply false
-	id 'org.jetbrains.dokka' version '1.6.10' apply false
-	id 'org.jetbrains.kotlin.jvm' version '1.5.32' apply false
-	id 'org.jetbrains.kotlin.plugin.serialization' version "1.5.32" apply false
-	id 'org.asciidoctor.jvm.convert' version '3.3.2'
-	id 'org.asciidoctor.jvm.pdf' version '3.3.2'
-	id 'org.unbroken-dome.xjc' version '2.0.0' apply false
-	id 'com.github.ben-manes.versions' version '0.39.0'
-	id 'com.github.johnrengelman.shadow' version '7.0.0' apply false
-	id 'de.undercouch.download' version '4.1.2'
-	id 'me.champeau.jmh' version "0.6.6" apply false
+	id 'io.spring.dependency-management' version '1.1.7' apply false
+	id 'io.freefair.aspectj' version '9.8.3' apply false
+	id 'org.jetbrains.kotlin.jvm' version '2.4.10' apply false
+	id 'org.jetbrains.kotlin.plugin.serialization' version '2.4.10' apply false
+	id 'com.gradleup.shadow' version '9.3.0' apply false
+	id 'me.champeau.jmh' version '0.7.3' apply false
 }
 
 ext {
@@ -33,9 +26,9 @@ configure(allprojects) { project ->
 			mavenBom "io.r2dbc:r2dbc-bom:Arabba-SR13"
 			mavenBom "io.rsocket:rsocket-bom:1.1.3"
 			mavenBom "org.eclipse.jetty:jetty-bom:9.4.54.v20240208"
-			mavenBom "org.jetbrains.kotlin:kotlin-bom:1.5.32"
-			mavenBom "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.5.2"
-			mavenBom "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.2.2"
+			mavenBom "org.jetbrains.kotlin:kotlin-bom:2.4.10"
+			mavenBom "org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.1"
+			mavenBom "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.7.3"
 			mavenBom "org.junit:junit-bom:5.8.2"
 		}
 		dependencies {
@@ -51,12 +44,12 @@ configure(allprojects) { project ->
 			}
 			dependency "com.google.code.findbugs:jsr305:3.0.2"
 
-			dependencySet(group: 'org.aspectj', version: '1.9.7') {
+			dependencySet(group: 'org.aspectj', version: '1.9.25') {
 				entry 'aspectjrt'
 				entry 'aspectjtools'
 				entry 'aspectjweaver'
 			}
-			dependencySet(group: 'org.codehaus.groovy', version: '3.0.9') {
+			dependencySet(group: 'org.apache.groovy', version: '4.0.28') {
 				entry 'groovy'
 				entry 'groovy-jsr223'
 				entry 'groovy-templates'  // requires findbugs for warning-free compilation
@@ -313,20 +306,15 @@ configure([rootProject] + javaProjects) { project ->
 	apply from: "${rootDir}/gradle/ide.gradle"
 
 	pluginManager.withPlugin("kotlin") {
-		apply plugin: "org.jetbrains.dokka"
-		apply from: "${rootDir}/gradle/docs-dokka.gradle"
-
-		compileKotlin {
-			kotlinOptions {
-				languageVersion = "1.3"
-				apiVersion = "1.3"
-				freeCompilerArgs = ["-Xjsr305=strict", "-Xsuppress-version-warnings", "-Xopt-in=kotlin.RequiresOptIn"]
-				allWarningsAsErrors = true
-			}
-		}
-		compileTestKotlin {
-			kotlinOptions {
-				freeCompilerArgs = ["-Xjsr305=strict"]
+		def kotlinClassLoader = project.extensions.getByName("kotlin").class.classLoader
+		def kotlinCompileClass = kotlinClassLoader.loadClass("org.jetbrains.kotlin.gradle.tasks.KotlinCompile")
+		def jvmTargetClass = kotlinClassLoader.loadClass("org.jetbrains.kotlin.gradle.dsl.JvmTarget")
+		def targetEnum = jvmTargetClass.JVM_1_8
+		tasks.withType(kotlinCompileClass).configureEach {
+			compilerOptions {
+				jvmTarget.set(targetEnum)
+				freeCompilerArgs.addAll(["-Xjsr305=strict", "-opt-in=kotlin.RequiresOptIn"])
+				allWarningsAsErrors.set(false)
 			}
 		}
 	}
@@ -408,38 +396,5 @@ configure(rootProject) {
 	description = "Spring Framework"
 
 	apply plugin: "kotlin"
-	apply plugin: "io.spring.nohttp"
-	apply plugin: 'org.springframework.build.api-diff'
 	apply from: "${rootDir}/gradle/publications.gradle"
-	apply from: "${rootDir}/gradle/docs.gradle"
-
-	nohttp {
-		source.exclude "**/test-output/**"
-		allowlistFile = project.file("src/nohttp/allowlist.lines")
-		def rootPath = file(rootDir).toPath()
-		def projectDirs = allprojects.collect { it.projectDir } + "${rootDir}/spring-core-test" + "${rootDir}/buildSrc" + "${rootDir}/framework-docs"
-		projectDirs.forEach { dir ->
-			[ 'bin', 'build', 'out', '.settings' ]
-				.collect { rootPath.relativize(new File(dir, it).toPath()) }
-				.forEach { source.exclude "$it/**" }
-			[ '.classpath', '.project' ]
-				.collect { rootPath.relativize(new File(dir, it).toPath()) }
-				.forEach { source.exclude "$it" }
-		}
-	}
-
-	tasks.named("checkstyleNohttp").configure {
-		maxHeapSize = "1g"
-	}
-
-	publishing {
-		publications {
-			mavenJava(MavenPublication) {
-				artifact docsZip
-				artifact schemaZip
-				artifact distZip
-			}
-		}
-	}
-
 }

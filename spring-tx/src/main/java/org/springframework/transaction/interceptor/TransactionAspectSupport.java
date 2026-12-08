@@ -24,6 +24,7 @@ import io.vavr.control.Try;
 import kotlin.coroutines.Continuation;
 import kotlinx.coroutines.reactive.AwaitKt;
 import kotlinx.coroutines.reactive.ReactiveFlowKt;
+import kotlinx.coroutines.reactor.MonoKt;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.reactivestreams.Publisher;
@@ -881,7 +882,10 @@ public abstract class TransactionAspectSupport implements BeanFactoryAware, Init
 		@SuppressWarnings({"unchecked", "deprecation"})
 		@Nullable
 		private static Object awaitSingleOrNull(Publisher<?> publisher, Object continuation) {
-			return AwaitKt.awaitSingleOrNull(publisher, (Continuation<Object>) continuation);
+			if (publisher instanceof Mono) {
+				return MonoKt.awaitSingleOrNull((Mono<Object>) publisher, (Continuation<Object>) continuation);
+			}
+			return AwaitKt.awaitFirstOrNull((Publisher<Object>) publisher, (Continuation<Object>) continuation);
 		}
 	}
 

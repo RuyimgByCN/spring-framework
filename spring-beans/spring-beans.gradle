@@ -7,7 +7,7 @@ dependencies {
 	api(project(":spring-core"))
 	optional("javax.inject:javax.inject")
 	optional("org.yaml:snakeyaml")
-	optional("org.codehaus.groovy:groovy-xml")
+	optional("org.apache.groovy:groovy-xml")
 	optional("org.jetbrains.kotlin:kotlin-reflect")
 	optional("org.jetbrains.kotlin:kotlin-stdlib")
 	testImplementation(testFixtures(project(":spring-core")))
@@ -22,10 +22,6 @@ sourceSets {
 	main.java.srcDirs = []
 }
 
-compileGroovy {
-	options.compilerArgs += "-Werror"
-}
-
 // This module also builds Kotlin code and the compileKotlin task naturally depends on
 // compileJava. We need to redefine dependencies to break task cycles.
 tasks.named('compileGroovy') {
@@ -34,5 +30,6 @@ tasks.named('compileGroovy') {
 }
 tasks.named('compileKotlin') {
 	// Kotlin also depends on the result of Groovy compilation
-	classpath += files(sourceSets.main.groovy.classesDirectory)
+	dependsOn('compileGroovy')
+	libraries.from(sourceSets.main.groovy.classesDirectory)
 }

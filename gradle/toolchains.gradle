@@ -67,6 +67,7 @@ plugins.withType(JavaPlugin) {
 		// Fallback to JDK8
 		java {
 			sourceCompatibility = JavaVersion.VERSION_1_8
+			targetCompatibility = JavaVersion.VERSION_1_8
 		}
 	}
 	// Configure a specific Java Toolchain for compiling and running tests if the 'testToolchain' property is defined
@@ -92,13 +93,17 @@ plugins.withType(JavaPlugin) {
 plugins.withType(GroovyPlugin) {
 	// Fallback to JDK8
 	if (!mainToolchainConfigured()) {
-		compileGroovy {
+		tasks.withType(GroovyCompile).configureEach {
 			sourceCompatibility = JavaVersion.VERSION_1_8
+			targetCompatibility = JavaVersion.VERSION_1_8
 		}
 	}
 }
 
 pluginManager.withPlugin("kotlin") {
+	def kotlinClassLoader = project.extensions.getByName("kotlin").class.classLoader
+	def kotlinCompileClass = kotlinClassLoader.loadClass("org.jetbrains.kotlin.gradle.tasks.KotlinCompile")
+	def jvmTargetClass = kotlinClassLoader.loadClass("org.jetbrains.kotlin.gradle.dsl.JvmTarget")
 	// Configure the Kotlin compiler if the 'mainToolchain' property is defined
 	if (mainToolchainConfigured()) {
 		def mainLanguageVersion = mainToolchainLanguageVersion()
@@ -107,30 +112,20 @@ pluginManager.withPlugin("kotlin") {
 		}
 		// See https://kotlinlang.org/docs/gradle.html#attributes-specific-for-jvm
 		def javaVersion = mainLanguageVersion.toString() == '8' ? '1.8' : mainLanguageVersion.toString()
-		compileKotlin {
-			kotlinOptions {
-				jvmTarget = javaVersion
-				jdkHome = compiler.get().metadata.installationPath.asFile.absolutePath
+		def targetEnum = jvmTargetClass.fromTarget(javaVersion)
+		tasks.withType(kotlinCompileClass).configureEach {
+			compilerOptions {
+				jvmTarget.set(targetEnum)
 			}
-		}
-		// Compile the test classes with the same version, 'testToolchain' will override if defined
-		compileTestKotlin {
-			kotlinOptions {
-				jvmTarget = javaVersion
-				jdkHome = compiler.get().metadata.installationPath.asFile.absolutePath
-			}
+			kotlinJavaToolchain.toolchain.use(compiler)
 		}
 	}
 	else {
 		// Fallback to JDK8
-		compileKotlin {
-			kotlinOptions {
-				jvmTarget = '1.8'
-			}
-		}
-		compileTestKotlin {
-			kotlinOptions {
-				jvmTarget = '1.8'
+		def targetEnum = jvmTargetClass.JVM_1_8
+		tasks.withType(kotlinCompileClass).configureEach {
+			compilerOptions {
+				jvmTarget.set(targetEnum)
 			}
 		}
 	}
@@ -149,23 +144,5 @@ pluginManager.withPlugin("me.champeau.jmh") {
 				languageVersion = testToolchainLanguageVersion()
 			}
 		}
-	}
-}
-
-// Store resolved Toolchain JVM information as custom values in the build scan.
-rootProject.ext {
-	resolvedMainToolchain = false
-	resolvedTestToolchain = false
-}
-gradle.taskGraph.afterTask { Task task, TaskState state ->
-	if (mainToolchainConfigured() && !resolvedMainToolchain && task instanceof JavaCompile && task.javaCompiler.isPresent()) {
-		def metadata = task.javaCompiler.get().metadata
-		task.project.buildScan.value('Main toolchain', "$metadata.vendor $metadata.languageVersion ($metadata.installationPath)")
-		resolvedMainToolchain = true
-	}
-	if (testToolchainConfigured() && !resolvedTestToolchain && task instanceof Test && task.javaLauncher.isPresent()) {
-		def metadata = task.javaLauncher.get().metadata
-		task.project.buildScan.value('Test toolchain', "$metadata.vendor $metadata.languageVersion ($metadata.installationPath)")
-		resolvedTestToolchain = true
 	}
 }
