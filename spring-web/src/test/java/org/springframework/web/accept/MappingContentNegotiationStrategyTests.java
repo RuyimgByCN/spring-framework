@@ -23,9 +23,13 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.http.MediaType;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * A test fixture with a test subclass of AbstractMappingContentNegotiationStrategy.
@@ -75,6 +79,42 @@ public class MappingContentNegotiationStrategyTests {
 
 		assertThat(mediaTypes.size()).isEqualTo(1);
 		assertThat(mediaTypes.get(0).toString()).isEqualTo("application/xml");
+	}
+
+	@Test
+	public void resolveMediaTypesHandleNoMatchDoesNotAddMapping() throws Exception {
+		Map<String, MediaType> mapping = Collections.singletonMap("json", MediaType.APPLICATION_JSON);
+		TestMappingContentNegotiationStrategy strategy = new TestMappingContentNegotiationStrategy("xml", mapping);
+
+		assertThat(strategy.resolveMediaTypes(null)).containsExactly(MediaType.APPLICATION_XML);
+		assertThat(strategy.getMediaTypes()).containsOnlyKeys("json");
+		assertThat(strategy.getAllFileExtensions()).containsExactly("json");
+		assertThat(strategy.resolveFileExtensions(MediaType.APPLICATION_XML)).isEmpty();
+	}
+
+	@Test
+	public void resolveMediaTypesViaFactoryDoesNotAddMapping() throws Exception {
+		Map<String, MediaType> mapping = Collections.singletonMap("json", MediaType.APPLICATION_JSON);
+		ParameterContentNegotiationStrategy strategy = new ParameterContentNegotiationStrategy(mapping);
+
+		MockHttpServletRequest xlsRequest = new MockHttpServletRequest();
+		xlsRequest.addParameter("format", "xls");
+		assertThat(strategy.resolveMediaTypes(new ServletWebRequest(xlsRequest)))
+				.containsExactly(new MediaType("application", "vnd.ms-excel"));
+
+		MockHttpServletRequest dottedRequest = new MockHttpServletRequest();
+		dottedRequest.addParameter("format", "1.json");
+		strategy.resolveMediaTypes(new ServletWebRequest(dottedRequest));
+
+		assertThat(strategy.getMediaTypes()).containsOnlyKeys("json");
+		assertThat(strategy.getAllFileExtensions()).containsExactly("json");
+		assertThat(strategy.resolveFileExtensions(new MediaType("application", "vnd.ms-excel"))).isEmpty();
+
+		MockHttpServletRequest unknownRequest = new MockHttpServletRequest();
+		unknownRequest.addParameter("format", "blah");
+		assertThatExceptionOfType(HttpMediaTypeNotAcceptableException.class)
+				.isThrownBy(() -> strategy.resolveMediaTypes(new ServletWebRequest(unknownRequest)))
+				.satisfies(ex -> assertThat(ex.getSupportedMediaTypes()).containsExactly(MediaType.APPLICATION_JSON));
 	}
 
 

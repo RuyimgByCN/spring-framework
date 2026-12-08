@@ -32,6 +32,7 @@ import org.springframework.web.util.pattern.PathPattern.PathRemainingMatchInfo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /**
  * Exercise matching of {@link PathPattern} objects.
@@ -866,6 +867,28 @@ public class PathPatternTests {
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				matchAndExtract(pathPattern,"/web/foobar_goo"))
 			.withMessageContaining("The number of capturing groups in the pattern");
+	}
+
+	@Test
+	public void captureVariableRegexWithTooManyCharacterAccessAttempts() {
+		PathPattern pathPattern = new PathPatternParser().parse("/{x:(?:.*a){12}b}");
+		assertThat(pathPattern.toChainString()).isEqualTo("Separator(/) CaptureVariable({x:(?:.*a){12}b})");
+		String repeated = "aaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+		assertThat(pathPattern.matches(toPathContainer("/" + repeated + "b"))).isTrue();
+		assertThatIllegalStateException()
+				.isThrownBy(() -> pathPattern.matches(toPathContainer("/" + repeated + "c")))
+				.withMessage("Too many character access attempts encountered during pattern matching");
+	}
+
+	@Test
+	public void regexWithTooManyCharacterAccessAttempts() {
+		PathPattern pathPattern = new PathPatternParser().parse("/{x:(?:.*a){12}b}*");
+		assertThat(pathPattern.toChainString()).isEqualTo("Separator(/) Regex({x:(?:.*a){12}b}*)");
+		String repeated = "aaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+		assertThat(pathPattern.matches(toPathContainer("/" + repeated + "b"))).isTrue();
+		assertThatIllegalStateException()
+				.isThrownBy(() -> pathPattern.matches(toPathContainer("/" + repeated + "c")))
+				.withMessage("Too many character access attempts encountered during pattern matching");
 	}
 
 	@Test

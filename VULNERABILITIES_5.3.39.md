@@ -2,8 +2,8 @@
 
 - **基线版本**：`Spring Framework 5.3.39`（5.3.x 最后一个开源维护版本；5.3.x 于 2024-08-31 停止开源支持，后续官方补丁均发布于商业 LTS 版本 `5.3.40+` 及开源 `6.x` / `7.x`）
 - **统计截止日期**：`2026-12-08`
-- **当前修复进度**：`48 / 48` 已修复
-- **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **48 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
+- **当前修复进度**：`55 / 55` 已修复
+- **说明**：本清单仅列出经 Spring 官方安全公告（`spring.io/security`）与本仓库 `5.3.39` 源码核实确认受影响的 **55 个 CVE**；仅存在于 `6.x`/`7.x` 新增特性中的漏洞已单独排除在文末对照表中。
 
 ---
 
@@ -12,10 +12,10 @@
 | 严重级别 | 数量 | 已修复 |
 | --- | ---: | ---: |
 | Critical（严重） | 2 | 2 |
-| High（高危） | 10 | 10 |
-| Medium（中危） | 31 | 31 |
-| Low（低危） | 5 | 5 |
-| **合计** | **48** | **48** |
+| High（高危） | 11 | 11 |
+| Medium（中危） | 35 | 35 |
+| Low（低危） | 7 | 7 |
+| **合计** | **55** | **55** |
 
 ---
 
@@ -37,7 +37,7 @@
 
 ---
 
-## 二、High（高危，10 项）
+## 二、High（高危，11 项）
 
 - [x] **CVE-2024-38816** — `WebMvc.fn` / `WebFlux.fn` 静态资源路径穿越
   - **级别 / 商业修复版本**：High / 5.3.40
@@ -102,6 +102,13 @@
   - **修复要点**：为 JMS 消息头类型映射引入安全默认校验或可信类解析限制，防止从不可信消息反序列化任意类。
   - **参考公告**：https://spring.io/security/cve-2026-41855
 
+- [x] **CVE-2026-47893** — WebFlux `HandshakeWebSocketService` 异常原因泄露请求头
+  - **级别 / 商业修复版本**：High / 5.3.50+
+  - **受影响模块与核心代码**：`spring-webflux`（`spring-webflux/src/main/java/org/springframework/web/reactive/socket/server/support/HandshakeWebSocketService.java`）
+  - **漏洞描述与触发条件**：WebFlux WebSocket 握手校验 `Upgrade` 或 `Connection` 请求头失败时，异常原因（及 Debug 日志）直接拼接了完整 `HttpHeaders`，可能向客户端或日志暴露 `Authorization`、`Cookie` 等敏感请求头。
+  - **修复要点**：将非法 `Upgrade` / `Connection` 握手错误响应改用静态提示文案（`Can "Upgrade" only to "WebSocket".` 与 `"Connection" must be "upgrade".`），不再回显请求头内容。
+  - **参考公告**：https://spring.io/security/cve-2026-47893
+
 - [x] **CVE-2026-59374** — `DataBinder` 索引/嵌套数据类型绕过 `allowedFields` / `disallowedFields`
   - **级别 / 商业修复版本**：High / 5.3.50+
   - **受影响模块与核心代码**：`spring-context`、`spring-beans`（`spring-context/src/main/java/org/springframework/validation/DataBinder.java`、`spring-beans/src/main/java/org/springframework/beans/PropertyAccessorUtils.java`）
@@ -111,7 +118,7 @@
 
 ---
 
-## 三、Medium（中危，31 项）
+## 三、Medium（中危，35 项）
 
 - [x] **CVE-2024-38820** — `DataBinder` `disallowedFields` 大小写/区域敏感匹配绕过
   - **级别 / 商业修复版本**：Medium / 5.3.41（5.3.43 补充）
@@ -330,9 +337,44 @@
   - **修复要点**：完善 `Jaxb2XmlDecoder` 对输入分块/事件缓冲的内存统计边界，覆盖全部 Aalto XML 异步解析分支。
   - **参考公告**：https://spring.io/security/cve-2026-59393
 
+- [x] **CVE-2026-59280** — FreeMarker `SpringTemplateLoader` 反斜杠路径穿越
+  - **级别 / 商业修复版本**：Medium / 5.3.50+
+  - **受影响模块与核心代码**：`spring-context-support`（`spring-context-support/src/main/java/org/springframework/ui/freemarker/SpringTemplateLoader.java`）
+  - **漏洞描述与触发条件**：使用 FreeMarker 配合 `SpringTemplateLoader` 且模板名受用户输入影响时，含反斜杠（`\`）的模板名可能绕过路径限制读取模板目录外资源。
+  - **修复要点**：在 `SpringTemplateLoader.findTemplateSource` 中拒绝包含反斜杠 `\` 的模板名并直接返回 `null`。
+  - **参考公告**：https://spring.io/security/cve-2026-59280
+
+- [x] **CVE-2026-59398** — 基于请求参数的内容协商无界缓存导致 DoS
+  - **级别 / 商业修复版本**：Medium / 5.3.51+
+  - **受影响模块与核心代码**：`spring-web`、`spring-webflux`（`AbstractMappingContentNegotiationStrategy.java`、`PathExtensionContentNegotiationStrategy.java`、`ParameterContentTypeResolver.java`）
+  - **漏洞描述与触发条件**：Spring MVC / WebFlux 启用参数或映射型内容协商时，通过 `handleNoMatch` / `MediaTypeFactory` 兜底解析出的媒体类型会被写入共享映射缓存，攻击者构造大量不同参数值可导致内存无界增长及异常信息泄露非配置类型。
+  - **修复要点**：停止将兜底解析的媒体类型加入已注册映射；WebFlux `ParameterContentTypeResolver` 改为不可变映射并禁止带 `.` 的未注册 key 走 `MediaTypeFactory`；`PathExtensionContentNegotiationStrategy` 通过只读 `mime.types` 查找保持 `ContentNegotiatingViewResolver` 兼容性。
+  - **参考公告**：https://spring.io/security/cve-2026-59398
+
+- [x] **CVE-2026-59418** — WebFlux `StringDecoder` 超限时池化 `DataBuffer` 内存泄漏
+  - **级别 / 商业修复版本**：Medium / 5.3.51+
+  - **受影响模块与核心代码**：`spring-core`（`spring-core/src/main/java/org/springframework/core/codec/StringDecoder.java`）
+  - **漏洞描述与触发条件**：WebFlux 以流式按行解码文本请求体且自定义 `maxInMemorySize` 小于服务端缓冲块大小时，触发 `DataBufferLimitException` 后未正确释放已切分的池化 `DataBuffer`（及可能双重释放源缓冲区），长期请求导致内存耗尽 DoS。
+  - **修复要点**：修正 `StringDecoder.processDataBuffer` 在发生异常时释放已切分的 `slice` 和暂存结果列表，并将源 `buffer` 统一交由 `doOnDiscard` 单次释放。
+  - **参考公告**：https://spring.io/security/cve-2026-59418
+
+- [x] **CVE-2026-59430** — SpEL `SimpleEvaluationContext` 默认反射式类型转换绕过受限上下文限制
+  - **级别 / 商业修复版本**：Medium / 5.3.51+
+  - **受影响模块与核心代码**：`spring-expression`（`spring-expression/src/main/java/org/springframework/expression/spel/support/SimpleEvaluationContext.java`）
+  - **漏洞描述与触发条件**：使用默认类型转换器的 `SimpleEvaluationContext` 求值不可信 SpEL 表达式时，依赖 `DefaultConversionService` 中的 `ObjectToObjectConverter` / `IdToEntityConverter` 仍可能通过隐式类型转换反射调用任意目标类型的构造函数、`valueOf`/`of`/`from`/`find<Entity>` 静态方法或 `to<Target>` 实例方法。
+  - **修复要点**：`SimpleEvaluationContext` 默认使用移除 `Object -> Object` 反射转换器的受限 `DefaultConversionService`，新增 `Builder#withConverter(...)` 用于显式注册转换器，并提供 `spring.expression.reflectiveConversion` 兼容开关。
+  - **参考公告**：https://spring.io/security/cve-2026-59430
+
 ---
 
-## 四、Low（低危，5 项）
+## 四、Low（低危，7 项）
+
+- [x] **CVE-2026-22735** — Server-Sent Events（SSE）字段未校验换行导致流破坏
+  - **级别 / 商业修复版本**：Low / 5.3.50
+  - **受影响模块与核心代码**：`spring-web`、`spring-webmvc`（`SseUtils.java`、`ServerSentEvent.java`、`ServerSentEventHttpMessageWriter.java`、`SseEmitter.java`）
+  - **漏洞描述与触发条件**：SSE 的 `id` / `event` / `name` 字段或文本 `data` / `comment` 包含未转义的 CR/LF 换行符时，可能破坏 SSE 事件帧边界并伪造额外事件字段（本分支此前已随 `SseUtils` 与 `CVE-2026-59313` 一并具备防护，本次补全清单记录并验证回归测试）。
+  - **修复要点**：通过 `SseUtils.assertNoLineSeparator` 拒绝含 `\r`/`\n` 的 `id`/`event`/`name`，并通过 `SseUtils.appendFieldValue` 将多行 `data`/注释按行拆分为合法 SSE 前缀行。
+  - **参考公告**：https://spring.io/security/cve-2026-22735
 
 - [x] **CVE-2026-22741** — 静态资源 `Accept-Encoding` 解析不一致导致缓存投毒
   - **级别 / 商业修复版本**：Low / 5.3.48+
@@ -369,6 +411,13 @@
   - **修复要点**：在构建/序列化 `ContentDisposition` 文件名和参数时拒绝或剥离 CR/LF 控制字符。
   - **参考公告**：https://spring.io/security/cve-2026-59314
 
+- [x] **CVE-2026-59429** — `PathPattern` 正则表达式拒绝服务（ReDoS）
+  - **级别 / 商业修复版本**：Low / 5.3.51+
+  - **受影响模块与核心代码**：`spring-web`（`CaptureVariablePathElement.java`、`RegexPathElement.java`、`MaxAttemptsCharSequence.java`）
+  - **漏洞描述与触发条件**：`PathPattern` 路由映射包含带自定义正则约束的 `{name:regex}` 路径变量时，若正则本身存在灾难性回溯风险，恶意请求路径可消耗大量 CPU 引发 ReDoS。
+  - **修复要点**：引入包级私有的 `MaxAttemptsCharSequence` 装饰器，在 `CaptureVariablePathElement` 与 `RegexPathElement` 执行正则匹配时将单次匹配字符访问次数限制在 `1,000,000` 次以内（与 `AntPathMatcher` 对齐）。
+  - **参考公告**：https://spring.io/security/cve-2026-59429
+
 ---
 
 ## 五、已排除的 6.x / 7.x 专属 CVE（5.3.39 不存在对应组件）
@@ -396,3 +445,4 @@
 6. **第 6 批（Multipart、XML、HTTP 头与会话）**：`CVE-2024-38828`、`CVE-2025-41234`、`CVE-2026-59314`、`CVE-2026-22740`、`CVE-2026-41839`、`CVE-2026-41840`、`CVE-2026-41853`、`CVE-2026-59389`、`CVE-2026-47891`、`CVE-2026-59393`
 7. **第 7 批（WebSocket / STOMP / RSocket）**：`CVE-2025-41254`、`CVE-2026-41838`、`CVE-2026-47888`、`CVE-2026-59390`、`CVE-2026-59391`、`CVE-2026-59392`
 8. **第 8 批（核心基础工具）**：`CVE-2026-41848`
+9. **第 9 批（补遗核查与补充修复）**：`CVE-2026-22735`（经核查已在先前 SSE 加固中修复并补充记录）、`CVE-2026-47893`、`CVE-2026-59280`、`CVE-2026-59398`、`CVE-2026-59418`、`CVE-2026-59429`、`CVE-2026-59430`

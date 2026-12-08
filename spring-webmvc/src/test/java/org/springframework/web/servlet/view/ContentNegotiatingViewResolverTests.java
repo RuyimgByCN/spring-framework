@@ -315,8 +315,9 @@ public class ContentNegotiatingViewResolverTests {
 	public void resolveViewNameFilename() throws Exception {
 		request.setRequestURI("/test.html");
 
-		ContentNegotiationManager manager =
-				new ContentNegotiationManager(new org.springframework.web.accept.PathExtensionContentNegotiationStrategy());
+		org.springframework.web.accept.PathExtensionContentNegotiationStrategy pathStrategy =
+				new org.springframework.web.accept.PathExtensionContentNegotiationStrategy();
+		ContentNegotiationManager manager = new ContentNegotiationManager(pathStrategy);
 
 		ViewResolver viewResolverMock1 = mock(ViewResolver.class, "viewResolver1");
 		ViewResolver viewResolverMock2 = mock(ViewResolver.class, "viewResolver2");
@@ -340,6 +341,8 @@ public class ContentNegotiatingViewResolverTests {
 
 		View result = viewResolver.resolveViewName(viewName, locale);
 		assertThat(result).as("Invalid view").isSameAs(viewMock2);
+		assertThat(pathStrategy.getMediaTypes()).isEmpty();
+		assertThat(pathStrategy.getAllFileExtensions()).isEmpty();
 	}
 
 	@Test

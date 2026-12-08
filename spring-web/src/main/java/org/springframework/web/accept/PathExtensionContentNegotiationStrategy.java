@@ -16,6 +16,15 @@
 
 package org.springframework.web.accept;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -103,6 +112,22 @@ public class PathExtensionContentNegotiationStrategy extends AbstractMappingCont
 	}
 
 	/**
+	 * Resolve file extensions for the given media type. Checks explicitly
+	 * registered mappings first, and if none are found and
+	 * {@link #isUseRegisteredExtensionsOnly()} is {@code false}, performs a
+	 * read-only lookup against the static {@code mime.types} table backing
+	 * {@link MediaTypeFactory} without mutating the registered mappings.
+	 */
+	@Override
+	public List<String> resolveFileExtensions(MediaType mediaType) {
+		List<String> extensions = super.resolveFileExtensions(mediaType);
+		if (!extensions.isEmpty() || isUseRegisteredExtensionsOnly()) {
+			return extensions;
+		}
+		return MimeTypeExtensions.getExtensions(mediaType);
+	}
+
+	/**
 	 * A public method exposing the knowledge of the path extension strategy to
 	 * resolve file extensions to a {@link MediaType} in this case for a given
 	 * {@link Resource}. The method first looks up any explicitly registered
@@ -124,6 +149,50 @@ public class PathExtensionContentNegotiationStrategy extends AbstractMappingCont
 			mediaType = MediaTypeFactory.getMediaType(filename).orElse(null);
 		}
 		return mediaType;
+	}
+
+
+	private static final class MimeTypeExtensions {
+
+		private static final String MIME_TYPES_FILE_NAME = "/org/springframework/http/mime.types";
+
+		private static final Map<MediaType, List<String>> mediaTypeToFileExtensions = parseMimeTypes();
+
+		static List<String> getExtensions(MediaType mediaType) {
+			List<String> extensions = mediaTypeToFileExtensions.get(mediaType);
+			return (extensions != null ? extensions : Collections.emptyList());
+		}
+
+		private static Map<MediaType, List<String>> parseMimeTypes() {
+			InputStream is = MediaTypeFactory.class.getResourceAsStream(MIME_TYPES_FILE_NAME);
+			Assert.state(is != null, MIME_TYPES_FILE_NAME + " not found in classpath");
+			try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.US_ASCII))) {
+				Map<MediaType, List<String>> result = new HashMap<>();
+				String line;
+				while ((line = reader.readLine()) != null) {
+					if (line.isEmpty() || line.charAt(0) == '#') {
+						continue;
+					}
+					String[] tokens = StringUtils.tokenizeToStringArray(line, " \t\n\r\f");
+					if (tokens.length > 1) {
+						MediaType mediaType = MediaType.parseMediaType(tokens[0]);
+						List<String> extensions = result.computeIfAbsent(mediaType,
+								key -> new ArrayList<>(tokens.length - 1));
+						for (int i = 1; i < tokens.length; i++) {
+							String fileExtension = tokens[i].toLowerCase(Locale.ENGLISH);
+							if (!extensions.contains(fileExtension)) {
+								extensions.add(fileExtension);
+							}
+						}
+					}
+				}
+				result.replaceAll((key, value) -> Collections.unmodifiableList(value));
+				return Collections.unmodifiableMap(result);
+			}
+			catch (IOException ex) {
+				throw new IllegalStateException("Could not read " + MIME_TYPES_FILE_NAME, ex);
+			}
+		}
 	}
 
 }

@@ -23,8 +23,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import org.springframework.core.SpringProperties;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.TypeDescriptor;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.expression.BeanResolver;
 import org.springframework.expression.ConstructorResolver;
 import org.springframework.expression.EvaluationContext;
@@ -38,6 +41,7 @@ import org.springframework.expression.TypedValue;
 import org.springframework.expression.spel.SpelEvaluationException;
 import org.springframework.expression.spel.SpelMessage;
 import org.springframework.lang.Nullable;
+import org.springframework.util.Assert;
 
 /**
  * A basic implementation of {@link EvaluationContext} that focuses on a subset
@@ -91,9 +95,27 @@ import org.springframework.lang.Nullable;
  */
 public final class SimpleEvaluationContext implements EvaluationContext {
 
+	/**
+	 * System property that instructs Spring to use a standard
+	 * {@link DefaultConversionService} as the default {@link ConversionService} for
+	 * a {@code SimpleEvaluationContext}: {@value}.
+	 * <p>By default, a {@code SimpleEvaluationContext} uses a restricted
+	 * {@code ConversionService} which does not convert a value by reflectively invoking
+	 * a constructor or method. Setting this flag to {@code true} restores the behavior
+	 * of previous versions for every {@code SimpleEvaluationContext} which is not
+	 * configured with a custom {@link TypeConverter} or {@link ConversionService}.
+	 * <p>Can also be configured via the {@link SpringProperties} mechanism.
+	 * @see Builder#withConverter
+	 */
+	public static final String REFLECTIVE_CONVERSION_PROPERTY_NAME =
+			"spring.expression.reflectiveConversion";
+
 	private static final TypeLocator typeNotFoundTypeLocator = typeName -> {
 		throw new SpelEvaluationException(SpelMessage.TYPE_NOT_FOUND, typeName);
 	};
+
+	@Nullable
+	private static volatile ConversionService restrictedConversionService;
 
 
 	private final TypedValue rootObject;
@@ -121,7 +143,8 @@ public final class SimpleEvaluationContext implements EvaluationContext {
 
 		this.propertyAccessors = accessors;
 		this.methodResolvers = resolvers;
-		this.typeConverter = (converter != null ? converter : new StandardTypeConverter());
+		this.typeConverter = (converter != null ? converter :
+				new StandardTypeConverter(getDefaultConversionService()));
 		this.rootObject = (rootObject != null ? rootObject : TypedValue.NULL);
 		this.assignmentEnabled = assignmentEnabled;
 		this.compilationSupported = compilationSupported;
@@ -315,6 +338,30 @@ public final class SimpleEvaluationContext implements EvaluationContext {
 		return new Builder(DataBindingPropertyAccessor.forReadWriteAccess());
 	}
 
+	private static ConversionService getDefaultConversionService() {
+		if (SpringProperties.getFlag(REFLECTIVE_CONVERSION_PROPERTY_NAME)) {
+			return DefaultConversionService.getSharedInstance();
+		}
+		ConversionService cs = restrictedConversionService;
+		if (cs == null) {
+			synchronized (SimpleEvaluationContext.class) {
+				cs = restrictedConversionService;
+				if (cs == null) {
+					cs = createRestrictedConversionService();
+					restrictedConversionService = cs;
+				}
+			}
+		}
+		return cs;
+	}
+
+	private static DefaultConversionService createRestrictedConversionService() {
+		DefaultConversionService conversionService = new DefaultConversionService();
+		// Remove reflective Object-to-Object converters.
+		conversionService.removeConvertible(Object.class, Object.class);
+		return conversionService;
+	}
+
 
 	/**
 	 * Builder for {@code SimpleEvaluationContext}.
@@ -327,6 +374,9 @@ public final class SimpleEvaluationContext implements EvaluationContext {
 
 		@Nullable
 		private TypeConverter typeConverter;
+
+		@Nullable
+		private DefaultConversionService conversionService;
 
 		@Nullable
 		private TypedValue rootObject;
@@ -423,6 +473,27 @@ public final class SimpleEvaluationContext implements EvaluationContext {
 		}
 
 		/**
+		 * Register a {@link Converter} for the specified source and target types, in
+		 * addition to the converters of the default {@link ConversionService}.
+		 * @param sourceType the source type to convert from
+		 * @param targetType the target type to convert to
+		 * @param converter the converter to use
+		 * @see SimpleEvaluationContext#REFLECTIVE_CONVERSION_PROPERTY_NAME
+		 */
+		public <S, T> Builder withConverter(Class<S> sourceType, Class<T> targetType,
+				Converter<? super S, ? extends T> converter) {
+
+			DefaultConversionService conversionService = this.conversionService;
+			if (conversionService == null) {
+				conversionService = (SpringProperties.getFlag(REFLECTIVE_CONVERSION_PROPERTY_NAME) ?
+						new DefaultConversionService() : createRestrictedConversionService());
+				this.conversionService = conversionService;
+			}
+			conversionService.addConverter(sourceType, targetType, converter);
+			return this;
+		}
+
+		/**
 		 * Specify a default root object to resolve against.
 		 * <p>Default is none, expecting an object argument at evaluation time.
 		 * @see org.springframework.expression.Expression#getValue(EvaluationContext)
@@ -445,7 +516,13 @@ public final class SimpleEvaluationContext implements EvaluationContext {
 		}
 
 		public SimpleEvaluationContext build() {
-			return new SimpleEvaluationContext(this.accessors, this.resolvers, this.typeConverter, this.rootObject,
+			TypeConverter typeConverter = this.typeConverter;
+			if (this.conversionService != null) {
+				Assert.state(typeConverter == null,
+						"withConverter() cannot be combined with withConversionService() or withTypeConverter()");
+				typeConverter = new StandardTypeConverter(this.conversionService);
+			}
+			return new SimpleEvaluationContext(this.accessors, this.resolvers, typeConverter, this.rootObject,
 					this.assignmentEnabled, this.compilationSupported);
 		}
 	}
