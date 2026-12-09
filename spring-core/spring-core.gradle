@@ -98,3 +98,31 @@ test {
 	// When test fixtures are involved, the JAR is used by default.
 	classpath = sourceSets.main.output.classesDirs + classpath - files(jar.archiveFile)
 }
+
+if (JavaVersion.current().isJava9Compatible() && !project.hasProperty("mainToolchain")) {
+	compileJava {
+		exclude "org/springframework/core/metrics/jfr/**"
+	}
+
+	def jfrOutputDir = layout.buildDirectory.dir("classes/java/jfr")
+
+	def compileJfrJava = tasks.register("compileJfrJava", JavaCompile) {
+		dependsOn(compileJava)
+		source = fileTree("src/main/java") {
+			include "org/springframework/core/metrics/jfr/**"
+		}
+		classpath = sourceSets.main.compileClasspath + files(compileJava.destinationDirectory)
+		destinationDirectory.set(jfrOutputDir)
+		sourceCompatibility = JavaVersion.VERSION_1_8
+		targetCompatibility = JavaVersion.VERSION_1_8
+		options.encoding = "UTF-8"
+		options.compilerArgs = compileJava.options.compilerArgs
+	}
+
+	sourceSets.main.output.dir(jfrOutputDir, builtBy: compileJfrJava)
+	configurations.apiElements.outgoing.variants.named("classes").configure {
+		artifact(compileJfrJava.flatMap { it.destinationDirectory }) {
+			type = ArtifactTypeDefinition.JVM_CLASS_DIRECTORY
+		}
+	}
+}

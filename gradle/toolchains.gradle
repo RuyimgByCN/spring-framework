@@ -69,6 +69,11 @@ plugins.withType(JavaPlugin) {
 			sourceCompatibility = JavaVersion.VERSION_1_8
 			targetCompatibility = JavaVersion.VERSION_1_8
 		}
+		if (JavaVersion.current().isJava9Compatible()) {
+			tasks.withType(JavaCompile).matching { it.name == JavaPlugin.COMPILE_JAVA_TASK_NAME }.configureEach {
+				options.release.set(8)
+			}
+		}
 	}
 	// Configure a specific Java Toolchain for compiling and running tests if the 'testToolchain' property is defined
 	if (testToolchainConfigured()) {
